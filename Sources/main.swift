@@ -59,7 +59,6 @@ setbuf(stdout, nil)
 let args = CommandLine.arguments
 if args.contains("--selftest") { exit(selfTest() ? 0 : 1) }
 if let i = args.firstIndex(of: "--effect-test"), args.count > i + 1 { liveTest(Effect(rawValue: args[i + 1]) ?? .pulse); exit(0) }
-if let i = args.firstIndex(of: "--info-test") { infoTest(city: args.count > i + 1 ? args[i + 1] : ""); exit(0) }
 let app = NSApplication.shared, delegate = App()
 app.delegate = delegate
 app.setActivationPolicy(.regular)

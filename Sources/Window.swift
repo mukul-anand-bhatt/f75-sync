@@ -10,37 +10,27 @@ final class Model: ObservableObject {
     @Published var on: Bool { didSet { store.set(on, forKey: "on"); apply() } }
     @Published var effect: Effect { didSet { store.set(effect.rawValue, forKey: "effect"); apply()
             if !on { on = true }
-            if info.when == .always { info.when = .idle }     // otherwise the info would hide the effect
-         } }
+        } }
     @Published var color: Int { didSet { store.set(color, forKey: "color"); apply() } }
     @Published var gain: Int { didSet { store.set(gain, forKey: "gain"); apply() } }
-    @Published var info: InfoSettings {
-        didSet {
-            store.set(info.when.rawValue, forKey: "infoWhen"); store.set(info.items.map(\.rawValue), forKey: "infoItems")
-            store.set(info.style.rawValue, forKey: "infoStyle"); store.set(info.city, forKey: "city"); store.set(info.fahrenheit, forKey: "fahrenheit"); apply()
-            if !on, info.when != .never { on = true }     // choosing something to show turns the lights on
-        }
-    }
+    @Published var brightness: Double { didSet { store.set(brightness, forKey: "brightness"); apply() } }
+    @Published var speed: Double { didSet { store.set(speed, forKey: "speed"); apply() } }
     @Published var status = "Starting…"
     @Published var frame: Frame?
     @Published var link: Connection?
-    @Published var cityDraft = ""
 
     init(engine: Engine) {
         self.engine = engine
-        store.register(defaults: ["on": true, "color": 0, "gain": 1])
+        store.register(defaults: ["on": true, "color": 0, "gain": 1, "brightness": 1.0, "speed": 1.0])
         on = store.bool(forKey: "on")
         effect = Effect(rawValue: store.string(forKey: "effect") ?? "") ?? .pulse
         color = min(max(store.integer(forKey: "color"), 0), colorChoices.count - 1)
         gain = min(max(store.integer(forKey: "gain"), 0), gainChoices.count - 1)
-        info = InfoSettings(when: InfoWhen(rawValue: store.string(forKey: "infoWhen") ?? "") ?? .never,
-                            style: InfoStyle(rawValue: store.string(forKey: "infoStyle") ?? "") ?? .numberKeys,
-                            items: Set((store.stringArray(forKey: "infoItems") ?? ["Time"]).compactMap(InfoItem.init)),
-                            city: store.string(forKey: "city") ?? "", fahrenheit: store.bool(forKey: "fahrenheit"))
-        cityDraft = info.city
+        brightness = min(max(store.double(forKey: "brightness"), 0.1), 1)
+        speed = min(max(store.double(forKey: "speed"), 0.25), 2)
         apply()
     }
-    private func apply() { engine.settings = Settings(on: on, effect: effect, hue: colorChoices[color].hue, gain: gainChoices[gain].gain, info: info) }
+    private func apply() { engine.settings = Settings(on: on, effect: effect, hue: colorChoices[color].hue, gain: gainChoices[gain].gain, brightness: Float(brightness), speed: Float(speed)) }
     func refresh() {
         let s = engine.status, f = engine.frame, l = engine.link
         if l != link { link = l }
@@ -56,7 +46,7 @@ struct MainView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Circle().fill(["Syncing to music", "Showing info", "Playing animation"].contains(model.status) ? .green : model.on ? .orange : .gray).frame(width: 8, height: 8)
+                Circle().fill(["Syncing to music", "Playing animation"].contains(model.status) ? .green : model.on ? .orange : .gray).frame(width: 8, height: 8)
                 Text(model.status)
                 if let link = model.link {
                     Label(link.rawValue, systemImage: link == .cable ? "cable.connector" : "dot.radiowaves.left.and.right").foregroundStyle(.secondary)
@@ -83,35 +73,14 @@ struct MainView: View {
                 }
             }
             Divider()
-            HStack {
-                Picker("Show info on keys", selection: $model.info.when) {
-                    ForEach(InfoWhen.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.fixedSize()
-                Spacer()
-                ForEach(InfoItem.allCases, id: \.self) { item in
-                    Toggle(item.rawValue, isOn: Binding(get: { model.info.items.contains(item) },
-                                                        set: { if $0 { model.info.items.insert(item) } else { model.info.items.remove(item) } }))
-                }
-            }
-            if model.info.when != .never {
-                HStack {
-                    Picker("Style", selection: $model.info.style) { ForEach(InfoStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).fixedSize()
-                    Text(model.info.style == .numberKeys ? "Blue = hour, pink then green = minutes, white = same digit." : "Blue F-key = hour. Left and right digits = minutes.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            if model.info.items.contains(.weather) {
-                HStack {
-                    TextField("City, then press Return", text: $model.cityDraft).onSubmit { model.info.city = model.cityDraft }.frame(width: 200)
-                    Picker("", selection: $model.info.fahrenheit) { Text("°C").tag(false); Text("°F").tag(true) }.pickerStyle(.segmented).fixedSize()
-                    Spacer()
-                    Link("Weather data by Open-Meteo.com", destination: URL(string: "https://open-meteo.com/")!).font(.caption)
-                }
+            HStack(spacing: 24) {
+                LabeledSlider(name: "Brightness", value: $model.brightness, range: 0.1...1, text: "\(Int((model.brightness * 100).rounded()))%")
+                LabeledSlider(name: "Speed", value: $model.speed, range: 0.25...2, text: String(format: "%.1f×", model.speed))
+                    .disabled(model.effect.needsMusic).opacity(model.effect.needsMusic ? 0.4 : 1)
+                    .help(model.effect.needsMusic ? "This effect follows the speed of your music" : "How fast the animation plays")
             }
             if !model.on {
                 Button("Turn Lights On") { model.on = true }.buttonStyle(.borderedProminent)
-            } else if model.info.when != .never, model.info.items.contains(.weather), model.info.city.isEmpty {
-                Text("Type a city above and press Return to show the weather.").font(.caption).foregroundStyle(.orange)
             }
             if model.status.contains("Input Monitoring") {
                 Button("Open Input Monitoring Settings…") { model.openPrivacy("Privacy_ListenEvent") }
@@ -120,6 +89,19 @@ struct MainView: View {
             }
         }
         .padding(22).frame(width: 640)
+    }
+}
+
+struct LabeledSlider: View {
+    let name: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>, text: String
+    var body: some View {
+        HStack {
+            Text(name)
+            Slider(value: $value, in: range).accessibilityLabel(name).accessibilityValue(text)
+            Text(text).monospacedDigit().foregroundStyle(.secondary).frame(width: 42, alignment: .trailing)
+        }
     }
 }
 

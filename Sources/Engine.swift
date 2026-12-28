@@ -1,6 +1,6 @@
 import Foundation
 
-struct Settings { var on = true, effect = Effect.pulse, hue: Float? = nil, gain: Float = 1, info = InfoSettings() }
+struct Settings { var on = true, effect = Effect.pulse, hue: Float? = nil, gain: Float = 1, brightness: Float = 1, speed: Float = 1 }
 
 /// Audio in, colors out, on one background thread.
 final class Engine {
@@ -21,7 +21,7 @@ final class Engine {
     func stop() { lock.withLock { quitting = true }; _ = finished.wait(timeout: .now() + 3) }
 
     private func run() {
-        let keyboard = Keyboard(), audio = AudioTap(), analyzer = Analyzer(), renderer = Renderer(), info = Info()
+        let keyboard = Keyboard(), audio = AudioTap(), analyzer = Analyzer(), renderer = Renderer()
         var audioOn = false, audioError: String?, nextConnect = Date.distantPast, nextAudio = Date.distantPast, nextCable = Date.distantPast
         var last = Date(), lastSound = Date.distantPast, lastSent = Date.distantPast, previous: Frame?
         defer { audio.stop(); keyboard.disconnect(); finished.signal() }
@@ -34,8 +34,8 @@ final class Engine {
                 keyboard.disconnect(); nextConnect = .distantPast; nextAudio = .distantPast
                 show(nil); lock.withLock { _link = nil }; set("Lights are off"); Thread.sleep(forTimeInterval: 0.2); continue
             }
-            let infoOnly = s.info.when == .always, game = !infoOnly && !s.effect.needsMusic
-            if infoOnly || game {
+            let game = !s.effect.needsMusic
+            if game {
                 if audioOn { audio.stop(); audioOn = false; nextAudio = .distantPast }
             } else if !audioOn || audio.stalled, now > nextAudio {
                 nextAudio = now.addingTimeInterval(3)
@@ -48,12 +48,12 @@ final class Engine {
 
             let levels = analyzer.process(audio.latest(), rate: audio.rate, dt: dt, gain: s.gain)
             if !levels.silent { lastSound = now; heardSound = true }
-            let playing = game || !infoOnly && now.timeIntervalSince(lastSound) < 2
-            let infoFrame = !playing && s.info.when != .never ? info.frame(s.info, now: now) : nil
-            if keyboard.state != .ready || !(playing || infoFrame != nil) { show(nil) }
-            if keyboard.state == .ready, playing || infoFrame != nil {
-                // With no music and no info to show we stop sending, and the keyboard's own lighting returns.
-                let f = infoFrame ?? renderer.frame(s.effect, levels, dt: dt, fixedHue: s.hue, rich: keyboard.link == .cable)
+            let playing = game || now.timeIntervalSince(lastSound) < 2
+            if keyboard.state != .ready || !playing { show(nil) }
+            if keyboard.state == .ready, playing {
+                // With no music we stop sending, and the keyboard's own lighting returns.
+                let pace = game ? min(dt * s.speed, 0.25) : dt      // music effects follow the music
+                let f = renderer.frame(s.effect, levels, dt: pace, fixedHue: s.hue, rich: keyboard.link == .cable).dimmed(s.brightness)
                 if f != previous || now.timeIntervalSince(lastSent) > 0.1 {
                     let began = Date()
                     if keyboard.send(f) { framesSent += 1; show(f) }
@@ -66,7 +66,7 @@ final class Engine {
             case .searching: set("Keyboard not found")
             case .noReply: set("Keyboard isn't answering, retrying")
             case .wrongModel: set("This keyboard isn't an AULA F75")
-            case .ready: set(infoFrame != nil ? "Showing info" : infoOnly ? "Nothing to show" : audioError ?? (game ? "Playing animation" : playing ? "Syncing to music" : "Waiting for sound"))
+            case .ready: set(audioError ?? (game ? "Playing animation" : playing ? "Syncing to music" : "Waiting for sound"))
             }
             lock.withLock { _link = keyboard.link }
             // ~30 updates a second leaves Bluetooth room for typing. The cable can do 60.

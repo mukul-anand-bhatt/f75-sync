@@ -14,7 +14,7 @@ F75 Sync is a small Mac app with a window and a menu bar icon. It listens to wha
 
 If the keyboard answers over the cable, the app uses that. Otherwise it uses Bluetooth.
 
-It does music sync and shows simple info on the keys. It doesn't remap keys, record macros or change the keyboard's built-in effects.
+It does music sync and plays animations. It doesn't remap keys, record macros or change the keyboard's built-in effects.
 
 ## Requirements
 
@@ -69,12 +69,9 @@ These ten also play by themselves, with no music. Their Bluetooth speed hasn't b
 
 Effects that light individual keys need more Bluetooth packets, so they update more slowly. Over the cable, Spectrum Bars and Center Burst use a different color for each key.
 
-## Info on the keys
+## Brightness and speed
 
-The keys can spell out the **time**, **weather temperature**, your **Mac's battery** and **CPU load**, either when the music stops or all the time. There are two styles:
-
-- **Number Keys** lights the keys printed with the answer. For 10:48, F10 glows blue, `4` pink and `8` green. A digit that repeats, as in 10:44, is white. `T`, `B` or `C` in white means temperature, battery or CPU. Best for solid keycaps.
-- **Big Digits** draws one large digit at each end of the board, where the outer keys line up. The hour is a blue F-key and the two digits are the minutes.
+**Brightness** dims any effect, from 10% to 100%. **Speed** changes how fast the animations play, from a quarter of normal to double. It is off for the music effects, which follow the music.
 
 Lighting the keys all the time uses more keyboard battery and may keep the keyboard from sleeping.
 
@@ -82,11 +79,11 @@ Lighting the keys all the time uses more keyboard battery and may keep the keybo
 
 - Audio is analyzed in memory. It is never saved or sent anywhere.
 - macOS requires Input Monitoring to open any keyboard. The app reads only the keyboard's reply to "which model are you?" and ignores keystrokes.
-- The app goes online only if you turn on Weather and enter a city. It then sends that city name to [Open-Meteo](https://open-meteo.com/) and uses the coordinates it returns to get the temperature. It never asks for your Mac's location.
+- The app never goes online.
 
 ## Safety
 
-The app sends two commands: a model check and a temporary live color. It contains no code that writes settings or firmware, and it sends colors only after the keyboard identifies itself as an F75. When there is no music and no info to show, it stops sending and the keyboard should return to its own lighting.
+The app sends two commands: a model check and a temporary live color. It contains no code that writes settings or firmware, and it sends colors only after the keyboard identifies itself as an F75. When there is no music for a music effect, it stops sending and the keyboard should return to its own lighting.
 
 ## Troubleshooting
 
@@ -105,8 +102,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and the [protocol notes](docs/PROTOCOL.md
 ## Credits
 
 The lighting protocol was documented by the [OpenRGB](https://openrgb.org) community, in particular in [issue 5166](https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5166). No OpenRGB code is used here. Built with [Claude Code](https://claude.com/claude-code).
-
-Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Its free service is for non-commercial use.
 
 ## License
 

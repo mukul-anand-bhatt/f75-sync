@@ -20,6 +20,18 @@ enum Frame: Equatable {
     case groups([KeyGroup])     // several colors
     case full([RGB])            // a color for each LED number; cable only
 
+    /// The same picture with every color turned down; level is 0...1.
+    func dimmed(_ level: Float) -> Frame {
+        guard level < 1 else { return self }
+        func dim(_ c: RGB) -> RGB { RGB(UInt8(Float(c.r) * level), UInt8(Float(c.g) * level), UInt8(Float(c.b) * level)) }
+        switch self {
+        case .solid(let c): return .solid(dim(c))
+        case .keys(let c, let ids): return .keys(dim(c), ids)
+        case .groups(let g): return .groups(g.map { KeyGroup(color: dim($0.color), ids: $0.ids) })
+        case .full(let all): return .full(all.map(dim))
+        }
+    }
+
     func color(_ led: UInt8) -> RGB? {
         switch self {
         case .solid(let c): return c

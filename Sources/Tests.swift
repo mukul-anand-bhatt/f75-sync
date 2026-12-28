@@ -41,20 +41,6 @@ func selfTest() -> Bool {
         let r = Layout.keys.values.filter { Int($0.minY) == y }.sorted { $0.minX < $1.minX }
         return zip(r, r.dropFirst()).allSatisfy { $0.maxX <= $1.minX + 0.001 } && r.last!.maxX <= Layout.width
     })
-    let at = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 22, minute: 48))!
-    for onLeft in [true, false] {
-        let digits = (0...9).map { EdgeText.keys(Character("\($0)"), onLeft: onLeft) }
-        check("ten different digits on the \(onLeft ? "left" : "right")", Set(digits.map { $0.sorted() }).count == 10 && digits.allSatisfy { Set($0).count == $0.count && Set($0).isSubset(of: Set(Layout.keys.keys)) })
-    }
-    check("the two digits never share a key", Set(EdgeText.keys("8", onLeft: true)).isDisjoint(with: EdgeText.keys("8", onLeft: false)))
-    check("labels stay clear of the digits", Set(EdgeText.pair("88")).isDisjoint(with: [KeyLabels.t, KeyLabels.b, KeyLabels.c]))
-    let edge = [EdgeText.time(at), EdgeText.labeled(KeyLabels.t, -5, RGB(0, 0, 255)), EdgeText.labeled(KeyLabels.b, 100, RGB(0, 255, 0)), EdgeText.labeled(KeyLabels.c, 88, RGB(0, 255, 0))]
-    check("big digits packets \(edge.map { Wire.packets($0).count })", edge.allSatisfy { Wire.packets($0).count <= 4 })
-    func lit(_ f: Frame) -> [String] { guard case .groups(let g) = f else { return [] }; return g.flatMap(\.ids).map { Layout.labels[$0] ?? "?" } }
-    check("number keys 22:48", lit(KeyLabels.time(at)) == ["F10", "4", "8"])
-    check("number keys -5", lit(KeyLabels.labeled(KeyLabels.t, -5)) == ["T", "-", "5"])
-    check("number keys 100", lit(KeyLabels.labeled(KeyLabels.b, 100)) == ["B", "0", "1"])
-    check("number keys 77 and 9", lit(KeyLabels.labeled(KeyLabels.c, 77)) == ["C", "7"] && lit(KeyLabels.labeled(KeyLabels.c, 9)) == ["C", "9"])
     if case .groups(let g) = Renderer().frame(.rainbow, Levels(), dt: 0.03, fixedHue: nil) {
         check("rainbow bars: \(g.count) colors on the bottom row, no key twice", Set(g.map { "\($0.color)" }).count == g.count && Set(g.flatMap(\.ids)) == Set(Layout.row(5).map(\.led)))
     } else { check("rainbow bars", false) }
@@ -121,16 +107,15 @@ func selfTest() -> Bool {
     check("falling blocks clears rows (\(blocks.cleared))", blocks.cleared > 10 && blocks.stack.keys.allSatisfy { Grid4.led($0) != nil })
     check("space battle hits aliens (\(space.downed))", space.downed > 60)
     check("thunderstorm strikes \(storm.strikes) times in 5 minutes", (60...170).contains(storm.strikes))
-    check("no items shows nothing", Info().frame(InfoSettings(when: .always, items: [])) == nil)
+    let sample = Frame.groups([KeyGroup(color: RGB(200, 100, 0), ids: [1]), KeyGroup(color: RGB(0, 0, 255), ids: [2])])
+    check("brightness", sample.dimmed(1) == sample && sample.dimmed(0.5) == .groups([KeyGroup(color: RGB(100, 50, 0), ids: [1]), KeyGroup(color: RGB(0, 0, 127), ids: [2])])
+          && Frame.full([RGB(200, 100, 0)]).dimmed(0.1) == .full([RGB(20, 10, 0)]) && Frame.solid(RGB(100, 0, 0)).dimmed(0.5) == .solid(RGB(50, 0, 0)))
+    for e in Effect.allCases where !e.needsMusic {     // every game must survive the longest step the speed slider can cause
+        let r = Renderer(); var valid = true
+        for _ in 0..<1500 { if case .groups(let g) = r.frame(e, Levels(), dt: 0.25, fixedHue: nil) { let ids = g.flatMap(\.ids); if Set(ids).count != ids.count { valid = false } } }
+        check("\(e.rawValue) works at top speed", valid)
+    }
     return ok
-}
-
-/// Shows each kind of info on a real keyboard for 5 s.
-func infoTest(city: String) {
-    let engine = Engine()
-    engine.settings = Settings(info: InfoSettings(when: .always, items: Set(InfoItem.allCases), city: city)); engine.start()
-    for _ in 0..<22 { Thread.sleep(forTimeInterval: 1); if case .groups(let g)? = engine.frame { print(engine.status, "|", engine.link?.rawValue ?? "-", "| frames", engine.framesSent, "| keys", g.reduce(0) { $0 + $1.ids.count }) } else { print(engine.status) } }
-    engine.stop(); print("slowest frame ms:", Int(engine.slowest * 1000))
 }
 
 /// Runs the real engine for 6 s and prints what happened.
