@@ -42,7 +42,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m.addItem(withTitle: model.engine.status, action: nil, keyEquivalent: "")
         add(m, "Open F75 Sync", #selector(showWindow))
         m.addItem(.separator())
-        add(m, "Music Sync", #selector(toggle), on: model.on)
+        add(m, "Lighting", #selector(toggle), on: model.on)
         m.addItem(.separator())
         for e in Effect.allCases { add(m, e.rawValue, #selector(pickEffect(_:)), on: e == model.effect).representedObject = e.rawValue }
         m.addItem(.separator())
@@ -59,6 +59,7 @@ setbuf(stdout, nil)
 let args = CommandLine.arguments
 if args.contains("--selftest") { exit(selfTest() ? 0 : 1) }
 if let i = args.firstIndex(of: "--effect-test"), args.count > i + 1 { liveTest(Effect(rawValue: args[i + 1]) ?? .pulse); exit(0) }
+if let i = args.firstIndex(of: "--info-test") { infoTest(city: args.count > i + 1 ? args[i + 1] : ""); exit(0) }
 let app = NSApplication.shared, delegate = App()
 app.delegate = delegate
 app.setActivationPolicy(.regular)

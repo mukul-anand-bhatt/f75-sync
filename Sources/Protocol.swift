@@ -12,13 +12,26 @@ struct RGB: Equatable {
     }
 }
 
+struct KeyGroup: Equatable { var color: RGB, ids: [UInt8] }
+
 enum Frame: Equatable {
     case solid(RGB)
     case keys(RGB, [UInt8])     // one color, listed LEDs lit, the rest off
+    case groups([KeyGroup])     // several colors
+    case full([RGB])            // a color for each LED number; cable only
+
+    func color(_ led: UInt8) -> RGB? {
+        switch self {
+        case .solid(let c): return c
+        case .keys(let c, let ids): return ids.contains(led) ? c : nil
+        case .groups(let gs): return gs.first { $0.ids.contains(led) }?.color
+        case .full(let all): return Int(led) < all.count ? all[Int(led)] : nil
+        }
+    }
 }
 
-/// Only two commands exist here on purpose: 0x05 (which model are you?) and
-/// 0x88 (temporary live color). Nothing that writes settings or firmware.
+/// Only two commands exist here on purpose, "which model are you?" and "temporary live
+/// color", each in a Bluetooth and a cable form. Nothing that writes settings or firmware.
 enum Wire {
     static let reportID: UInt8 = 0x13
     static let modelF75: UInt8 = 0xCD
@@ -32,13 +45,31 @@ enum Wire {
     }
     static let modelQuery = packet([0x05, 1, 0, 0])
 
+    // Cable: one big feature report with a color for every LED.
+    static let cableReportID: UInt8 = 0x06, cableSize = 520
+    static let cableModelQuery: [UInt8] = [0x06, 0x82, 1, 0, 1, 0, 6] + [UInt8](repeating: 0, count: cableSize - 7)
+    static func cablePacket(_ f: Frame) -> [UInt8] {
+        var p = [UInt8](repeating: 0, count: cableSize)
+        p.replaceSubrange(0..<8, with: [0x06, 0x08, 0, 0, 1, 0, 0x7A, 1])
+        for led in leds {
+            guard let c = f.color(led) else { continue }
+            let i = 8 + Int(led) * 3
+            p[i] = c.r; p[i + 1] = c.g; p[i + 2] = c.b
+        }
+        return p
+    }
+
     static func packets(_ f: Frame) -> [[UInt8]] {
         switch f {
+        case .full:     // never sent over Bluetooth: it would be far too slow
+            return packets(.solid(RGB(0, 0, 0)))
         case .solid(let c):
             return [packet([0x88, 1, 0, 0x23], [c.r, c.g, c.b])]
         case .keys(let c, let ids):
-            if ids.isEmpty { return packets(.solid(RGB(0, 0, 0))) }
-            let data = [c.r, c.g, c.b, UInt8(ids.count)] + ids
+            return packets(.groups([KeyGroup(color: c, ids: ids)]))
+        case .groups(let groups):
+            let data = groups.filter { !$0.ids.isEmpty }.flatMap { [$0.color.r, $0.color.g, $0.color.b, UInt8($0.ids.count)] + $0.ids }
+            if data.isEmpty { return packets(.solid(RGB(0, 0, 0))) }
             let n = (data.count + 13) / 14
             return (0..<n).map { i in
                 let part = Array(data[(i * 14)..<min(data.count, (i + 1) * 14)])

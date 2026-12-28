@@ -45,3 +45,10 @@ Example, all red:
 ## Speed
 
 A write takes about 20 ms over Bluetooth (median of 67). A whole-board color needs one packet. Lighting all 81 mapped keys in one color needs seven.
+
+## Over the cable
+
+From OpenRGB's [merge request 3062](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3062). Vendor ID `0x258A`, product ID `0x010C`. Everything uses feature report `0x06`, 520 bytes including the report ID, padded with zeros.
+
+- **Model:** send `06 82 01 00 01 00 06`, then read feature report `0x06`. Byte 13 is the model, `0xCD` for the F75.
+- **Live color:** send `06 08 00 00 01 00 7a 01`, then `R G B` for each key number from 0.

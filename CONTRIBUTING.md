@@ -8,6 +8,7 @@ Bug reports, effects and support for more keyboards are welcome.
 ./build.sh                                                               # build, then run the self-tests
 "F75 Sync.app/Contents/MacOS/F75Sync" --selftest                         # self-tests only, no keyboard needed
 "F75 Sync.app/Contents/MacOS/F75Sync" --effect-test "Spectrum Bars"      # 6 seconds on a real keyboard
+"F75 Sync.app/Contents/MacOS/F75Sync" --info-test London                 # each kind of info on a real keyboard
 ```
 
 Play some music during an effect test, and quit the app first.
@@ -17,10 +18,11 @@ Play some music during an effect test, and quit the app first.
 | File | Job |
 |---|---|
 | `Sources/Protocol.swift` | Packets and the key map |
-| `Sources/Keyboard.swift` | Bluetooth connection and model check |
+| `Sources/Keyboard.swift` | Cable and Bluetooth connection, model check |
 | `Sources/AudioTap.swift` | System audio capture |
 | `Sources/Analyzer.swift` | Bass, mids, treble and beat detection |
 | `Sources/Effects.swift` | Effects |
+| `Sources/Info.swift` | Time, weather, battery and CPU on the keys |
 | `Sources/Engine.swift` | The main loop |
 | `Sources/Window.swift` | Window, live keyboard view and saved choices |
 | `Sources/main.swift` | App startup and menu bar icon |

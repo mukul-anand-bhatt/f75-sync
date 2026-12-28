@@ -28,13 +28,50 @@ func selfTest() -> Bool {
         let n = [Levels(), lo, mi, hi].map { Wire.packets(r.frame(e, $0, dt: 0.033, fixedHue: nil)).count }
         check("\(e.rawValue) packets per frame \(n)", e.perKey ? n.allSatisfy { $0 <= 7 } : n == [1, 1, 1, 1])
     }
+    let wired = Wire.cablePacket(.groups([KeyGroup(color: RGB(1, 2, 3), ids: [0]), KeyGroup(color: RGB(4, 5, 6), ids: [89])]))
+    check("cable color packet", wired.count == 520 && Array(wired[0..<11]) == [6, 8, 0, 0, 1, 0, 0x7A, 1, 1, 2, 3] && Array(wired[275..<278]) == [4, 5, 6] && wired.reduce(0) { $0 + Int($1) } == 6 + 8 + 1 + 0x7A + 1 + 21)
+    check("cable model query", Wire.cableModelQuery.count == 520 && Array(Wire.cableModelQuery[0..<8]) == [6, 0x82, 1, 0, 1, 0, 6, 0])
+    for e in Effect.allCases {
+        let f = Renderer().frame(e, lo, dt: 0.016, fixedHue: nil, rich: true)
+        check("\(e.rawValue) lights keys over the cable", Wire.cablePacket(f)[8...].contains { $0 > 50 })
+    }
+    func art(_ f: Frame) -> [String] {
+        guard case .groups(let g) = f else { return [] }
+        let on = Set(g.flatMap(\.ids))
+        func dot(_ c: Int, _ r: Int) -> Character {
+            let led = UInt8(c * 6 + r)
+            if on.contains(led) { return "#" }
+            return Wire.leds.contains(led) ? "." : " "
+        }
+        return (0..<6).map { r in String((0..<15).map { c in dot(c, r) }) }
+    }
+    let at = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 22, minute: 48))!
+    let samples: [(String, Frame)] = [("22:48", KeyText.time(at, h24: true)), ("10:48 pm", KeyText.time(at, h24: false)),
+        ("-5 C", KeyText.temperature(-5, fahrenheit: false)), ("23 C", KeyText.temperature(23, fahrenheit: false)),
+        ("104 F", KeyText.temperature(40, fahrenheit: true)), ("battery 100", KeyText.percent(100, goodWhenHigh: true)), ("cpu 42", KeyText.percent(42, prefix: "C", goodWhenHigh: false))]
+    for (name, f) in samples {
+        let p = Wire.packets(f)
+        check("\(name) draws in \(p.count) packets", !art(f).isEmpty && p.count <= 7 && p.allSatisfy { $0.count == 20 && $0[19] == $0[..<19].reduce(0, &+) })
+        print(art(f).joined(separator: "\n"))
+    }
+    check("every character fits its box", KeyText.font.values.allSatisfy { g in g.count == 5 && g.allSatisfy { $0.count == g[0].count } })
+    check("four characters fit", KeyText.width("2248") == 15 && KeyText.width("100%") == 15 && KeyText.width("C42%") == 15)
+    check("no items shows nothing", Info().frame(InfoSettings(when: .always, items: [])) == nil)
     return ok
+}
+
+/// Shows each kind of info on a real keyboard for 5 s.
+func infoTest(city: String) {
+    let engine = Engine()
+    engine.settings = Settings(info: InfoSettings(when: .always, items: Set(InfoItem.allCases), city: city)); engine.start()
+    for _ in 0..<22 { Thread.sleep(forTimeInterval: 1); if case .groups(let g)? = engine.frame { print(engine.status, "|", engine.link?.rawValue ?? "-", "| frames", engine.framesSent, "| keys", g.reduce(0) { $0 + $1.ids.count }) } else { print(engine.status) } }
+    engine.stop(); print("slowest frame ms:", Int(engine.slowest * 1000))
 }
 
 /// Runs the real engine for 6 s and prints what happened.
 func liveTest(_ e: Effect) {
     let engine = Engine(); engine.settings = Settings(on: true, effect: e); engine.start()
-    for _ in 0..<6 { Thread.sleep(forTimeInterval: 1); print(engine.status, "| frames", engine.framesSent) }
+    for _ in 0..<6 { Thread.sleep(forTimeInterval: 1); print(engine.status, "|", engine.link?.rawValue ?? "-", "| frames", engine.framesSent) }
     engine.stop()
     print(e.rawValue, "heard sound:", engine.heardSound, "slowest frame ms:", Int(engine.slowest * 1000))
 }

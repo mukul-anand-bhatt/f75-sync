@@ -11,8 +11,16 @@ final class Model: ObservableObject {
     @Published var effect: Effect { didSet { store.set(effect.rawValue, forKey: "effect"); apply() } }
     @Published var color: Int { didSet { store.set(color, forKey: "color"); apply() } }
     @Published var gain: Int { didSet { store.set(gain, forKey: "gain"); apply() } }
+    @Published var info: InfoSettings {
+        didSet {
+            store.set(info.when.rawValue, forKey: "infoWhen"); store.set(info.items.map(\.rawValue), forKey: "infoItems")
+            store.set(info.city, forKey: "city"); store.set(info.fahrenheit, forKey: "fahrenheit"); apply()
+        }
+    }
     @Published var status = "Starting…"
     @Published var frame: Frame?
+    @Published var link: Connection?
+    @Published var cityDraft = ""
 
     init(engine: Engine) {
         self.engine = engine
@@ -21,11 +29,16 @@ final class Model: ObservableObject {
         effect = Effect(rawValue: store.string(forKey: "effect") ?? "") ?? .pulse
         color = min(max(store.integer(forKey: "color"), 0), colorChoices.count - 1)
         gain = min(max(store.integer(forKey: "gain"), 0), gainChoices.count - 1)
+        info = InfoSettings(when: InfoWhen(rawValue: store.string(forKey: "infoWhen") ?? "") ?? .never,
+                            items: Set((store.stringArray(forKey: "infoItems") ?? ["Time"]).compactMap(InfoItem.init)),
+                            city: store.string(forKey: "city") ?? "", fahrenheit: store.bool(forKey: "fahrenheit"))
+        cityDraft = info.city
         apply()
     }
-    private func apply() { engine.settings = Settings(on: on, effect: effect, hue: colorChoices[color].hue, gain: gainChoices[gain].gain) }
+    private func apply() { engine.settings = Settings(on: on, effect: effect, hue: colorChoices[color].hue, gain: gainChoices[gain].gain, info: info) }
     func refresh() {
-        let s = engine.status, f = engine.frame
+        let s = engine.status, f = engine.frame, l = engine.link
+        if l != link { link = l }
         if s != status { status = s }
         if f != frame { frame = f }
     }
@@ -38,10 +51,13 @@ struct MainView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Circle().fill(model.status == "Syncing to music" ? .green : model.on ? .orange : .gray).frame(width: 8, height: 8)
+                Circle().fill(["Syncing to music", "Showing info"].contains(model.status) ? .green : model.on ? .orange : .gray).frame(width: 8, height: 8)
                 Text(model.status)
+                if let link = model.link {
+                    Label(link.rawValue, systemImage: link == .cable ? "cable.connector" : "dot.radiowaves.left.and.right").foregroundStyle(.secondary)
+                }
                 Spacer()
-                Toggle("Music Sync", isOn: $model.on).toggleStyle(.switch)
+                Toggle("Lighting", isOn: $model.on).toggleStyle(.switch)
             }
             KeyboardView(frame: model.frame)
             Picker("Effect", selection: $model.effect) {
@@ -53,6 +69,25 @@ struct MainView: View {
                 }.disabled(model.effect == .blend)
                 Picker("Sensitivity", selection: $model.gain) {
                     ForEach(gainChoices.indices, id: \.self) { Text(gainChoices[$0].name).tag($0) }
+                }
+            }
+            Divider()
+            HStack {
+                Picker("Show info on keys", selection: $model.info.when) {
+                    ForEach(InfoWhen.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.fixedSize()
+                Spacer()
+                ForEach(InfoItem.allCases, id: \.self) { item in
+                    Toggle(item.rawValue, isOn: Binding(get: { model.info.items.contains(item) },
+                                                        set: { if $0 { model.info.items.insert(item) } else { model.info.items.remove(item) } }))
+                }
+            }
+            if model.info.items.contains(.weather) {
+                HStack {
+                    TextField("City, then press Return", text: $model.cityDraft).onSubmit { model.info.city = model.cityDraft }.frame(width: 200)
+                    Picker("", selection: $model.info.fahrenheit) { Text("°C").tag(false); Text("°F").tag(true) }.pickerStyle(.segmented).fixedSize()
+                    Spacer()
+                    Link("Weather data by Open-Meteo.com", destination: URL(string: "https://open-meteo.com/")!).font(.caption)
                 }
             }
             if model.status.contains("Input Monitoring") {
@@ -81,12 +116,7 @@ struct KeyboardView: View {
         .accessibilityLabel("Live keyboard colors")
     }
     private func color(_ led: UInt8) -> Color {
-        let c: RGB
-        switch frame {
-        case .solid(let x): c = x
-        case .keys(let x, let ids) where ids.contains(led): c = x
-        default: return Color(white: 0.13)
-        }
+        guard let c = frame?.color(led) else { return Color(white: 0.13) }
         return Color(red: max(0.1, Double(c.r) / 255), green: max(0.1, Double(c.g) / 255), blue: max(0.1, Double(c.b) / 255))
     }
 }
