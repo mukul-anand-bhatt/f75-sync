@@ -18,6 +18,7 @@ Play some music during an effect test, and quit the app first.
 | File | Job |
 |---|---|
 | `Sources/Protocol.swift` | Packets and the key map |
+| `Sources/Layout.swift` | Where each key physically sits |
 | `Sources/Keyboard.swift` | Cable and Bluetooth connection, model check |
 | `Sources/AudioTap.swift` | System audio capture |
 | `Sources/Analyzer.swift` | Bass, mids, treble and beat detection |

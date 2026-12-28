@@ -53,7 +53,7 @@ Effects that light individual keys need more Bluetooth packets, so they update m
 
 ## Info on the keys
 
-The keys can spell out the **time**, **weather temperature**, your **Mac's battery** and **CPU load**, either when the music stops or all the time. If you pick more than one, they change every 5 seconds. For weather, type a city and press Return.
+The keys can spell out the **time**, **weather temperature**, your **Mac's battery** and **CPU load**, either when the music stops or all the time. Numbers are drawn two big digits at a time: the time shows the hour in blue, then the minutes in pink. Battery adds a level bar on the bottom row, and CPU load starts with `CP`. For weather, type a city and press Return.
 
 Lighting the keys all the time uses more keyboard battery and may keep the keyboard from sleeping.
 

@@ -35,27 +35,20 @@ func selfTest() -> Bool {
         let f = Renderer().frame(e, lo, dt: 0.016, fixedHue: nil, rich: true)
         check("\(e.rawValue) lights keys over the cable", Wire.cablePacket(f)[8...].contains { $0 > 50 })
     }
-    func art(_ f: Frame) -> [String] {
-        guard case .groups(let g) = f else { return [] }
-        let on = Set(g.flatMap(\.ids))
-        func dot(_ c: Int, _ r: Int) -> Character {
-            let led = UInt8(c * 6 + r)
-            if on.contains(led) { return "#" }
-            return Wire.leds.contains(led) ? "." : " "
-        }
-        return (0..<6).map { r in String((0..<15).map { c in dot(c, r) }) }
-    }
+    check("every key has a position", Set(Layout.keys.keys).union([84]) == Set(Wire.leds))     // 84 is the volume wheel
+    check("keys don't overlap", (0..<6).allSatisfy { y in
+        let r = Layout.keys.values.filter { Int($0.minY) == y }.sorted { $0.minX < $1.minX }
+        return zip(r, r.dropFirst()).allSatisfy { $0.maxX <= $1.minX + 0.001 } && r.last!.maxX <= Layout.width
+    })
     let at = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 22, minute: 48))!
-    let samples: [(String, Frame)] = [("22:48", KeyText.time(at, h24: true)), ("10:48 pm", KeyText.time(at, h24: false)),
-        ("-5 C", KeyText.temperature(-5, fahrenheit: false)), ("23 C", KeyText.temperature(23, fahrenheit: false)),
-        ("104 F", KeyText.temperature(40, fahrenheit: true)), ("battery 100", KeyText.percent(100, goodWhenHigh: true)), ("cpu 42", KeyText.percent(42, prefix: "C", goodWhenHigh: false))]
-    for (name, f) in samples {
-        let p = Wire.packets(f)
-        check("\(name) draws in \(p.count) packets", !art(f).isEmpty && p.count <= 7 && p.allSatisfy { $0.count == 20 && $0[19] == $0[..<19].reduce(0, &+) })
-        print(art(f).joined(separator: "\n"))
+    let pages: [(String, [Frame])] = [("22:48", KeyText.time(at, h24: true)), ("10:48", KeyText.time(at, h24: false)), ("-5 C", KeyText.temperature(-5, fahrenheit: false)),
+        ("104 F", KeyText.temperature(40, fahrenheit: true)), ("battery 100", KeyText.battery(100)), ("cpu 7", KeyText.cpu(7))]
+    for (name, list) in pages {
+        let sizes = list.map { Wire.packets($0).count }
+        check("\(name) packets per page \(sizes)", list.allSatisfy { if case .keys(_, let ids) = $0 { return !ids.isEmpty }; return false } && sizes.allSatisfy { $0 <= 4 })
     }
-    check("every character fits its box", KeyText.font.values.allSatisfy { g in g.count == 5 && g.allSatisfy { $0.count == g[0].count } })
-    check("four characters fit", KeyText.width("2248") == 15 && KeyText.width("100%") == 15 && KeyText.width("C42%") == 15)
+    let digits = (0...9).map { KeyText.keys("\($0)", x: 2.25, charWidth: 4.5, gap: 1.5) }
+    check("all ten digits look different", Set(digits).count == 10)
     check("no items shows nothing", Info().frame(InfoSettings(when: .always, items: [])) == nil)
     return ok
 }

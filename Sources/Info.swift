@@ -7,51 +7,61 @@ struct InfoSettings: Equatable {
     var when = InfoWhen.never, items: Set<InfoItem> = [.time], city = "", fahrenheit = false
 }
 
-/// Draws short text on the keys with a 3x5 font. The board is 15 keys wide, so four characters fit.
+/// Draws big characters by picking the keys that really line up, row by row.
 enum KeyText {
+    /// 3 columns: left stroke, middle, right stroke. One column: a single centered stroke.
     static let font: [Character: [String]] = [
-        "0": ["###", "#.#", "#.#", "#.#", "###"], "1": [".#.", "##.", ".#.", ".#.", "###"],
+        "0": ["###", "#.#", "#.#", "#.#", "###"], "1": ["#", "#", "#", "#", "#"],
         "2": ["###", "..#", "###", "#..", "###"], "3": ["###", "..#", "###", "..#", "###"],
         "4": ["#.#", "#.#", "###", "..#", "..#"], "5": ["###", "#..", "###", "..#", "###"],
         "6": ["###", "#..", "###", "#.#", "###"], "7": ["###", "..#", "..#", "..#", "..#"],
         "8": ["###", "#.#", "###", "#.#", "###"], "9": ["###", "#.#", "###", "..#", "###"],
-        "C": ["###", "#..", "#..", "#..", "###"], "F": ["###", "#..", "##.", "#..", "#.."],
-        "%": ["#.#", "..#", ".#.", "#..", "#.#"], "-": ["...", "...", "###", "...", "..."],
-        "°": ["##", "##", "..", "..", ".."], " ": ["...", "...", "...", "...", "..."],
+        "C": ["###", "#..", "#..", "#..", "###"], "F": ["###", "#..", "###", "#..", "#.."],
+        "P": ["###", "#.#", "###", "#..", "#.."], "-": ["...", "...", "###", "...", "..."], " ": ["...", "...", "...", "...", "..."],
     ]
-    static func width(_ s: String) -> Int { s.reduce(-1) { $0 + 1 + (font[$1]?[0].count ?? 0) } }
 
-    static func draw(_ parts: [(String, RGB)]) -> Frame {
-        var x = max(0, (15 - width(parts.map(\.0).joined())) / 2), groups: [KeyGroup] = []
-        for (text, color) in parts {
-            var ids: [UInt8] = []
-            for ch in text {
-                guard let glyph = font[ch] else { continue }
-                for (row, line) in glyph.enumerated() {
-                    for (i, dot) in line.enumerated() where dot == "#" && x + i < 15 { ids.append(UInt8((x + i) * 6 + row)) }
+    static func keys(_ text: String, x start: CGFloat, charWidth w: CGFloat, gap: CGFloat) -> [UInt8] {
+        var ids: Set<UInt8> = [], x = start
+        for ch in text {
+            guard let glyph = font[ch] else { continue }
+            for (y, line) in glyph.enumerated() {
+                let row = Layout.row(y), dots = Array(line)
+                func stroke(_ center: CGFloat) {
+                    if let k = row.min(by: { abs($0.mid - center) < abs($1.mid - center) }), abs(k.mid - center) < 0.85 { ids.insert(k.led) }
                 }
-                x += glyph[0].count + 1
+                if dots.count == 1 { stroke(x + w / 2); continue }
+                if dots[0] == "#" { stroke(x + 0.5) }
+                if dots[2] == "#" { stroke(x + w - 0.5) }
+                if dots[1] == "#" { ids.formUnion(row.filter { $0.mid > x + 0.5 && $0.mid < x + w - 0.5 }.map(\.led)) }
             }
-            ids = ids.filter(Wire.leds.contains)
-            if !ids.isEmpty { groups.append(KeyGroup(color: color, ids: ids)) }
+            x += w + gap
         }
-        return groups.isEmpty ? .solid(RGB(0, 0, 0)) : .groups(groups)
+        return ids.sorted()
     }
 
-    static func time(_ date: Date, h24: Bool) -> Frame {
+    /// One screenful: two big characters, or three narrower ones. bar (0...1) fills the bottom row.
+    static func page(_ text: String, _ color: RGB, bar: CGFloat? = nil) -> Frame {
+        var ids = text.count <= 2 ? keys(text.count == 1 ? " " + text : text, x: 2.25, charWidth: 4.5, gap: 1.5)
+                                  : keys(String(text.prefix(3)), x: 1.5, charWidth: 3.5, gap: 0.75)
+        if let bar { ids += Layout.row(5).filter { $0.mid <= max(bar * Layout.width, 1) }.map(\.led) }
+        return .keys(color, ids)
+    }
+    static func time(_ date: Date, h24: Bool) -> [Frame] {
         let c = Calendar.current.dateComponents([.hour, .minute], from: date)
         let h = h24 ? c.hour! : (c.hour! + 11) % 12 + 1
-        return draw([(h24 ? String(format: "%02d", h) : (h < 10 ? " \(h)" : "\(h)"), RGB(0, 200, 255)), (String(format: "%02d", c.minute!), RGB(255, 0, 160))])
+        return [page(h24 ? String(format: "%02d", h) : "\(h)", RGB(0, 200, 255)), page(String(format: "%02d", c.minute!), RGB(255, 0, 160))]
     }
-    static func temperature(_ celsius: Double, fahrenheit: Bool) -> Frame {
-        let n = "\(Int((fahrenheit ? celsius * 9 / 5 + 32 : celsius).rounded()))"
-        let warmth = Float(min(max(celsius / 35, 0), 1)), color = RGB(h: 0.6 * (1 - warmth), s: 1, v: 1)   // blue to red
-        let full = n + "°" + (fahrenheit ? "F" : "C")
-        return draw([(width(full) <= 15 ? full : n + "°", color)])
+    static func temperature(_ celsius: Double, fahrenheit: Bool) -> [Frame] {
+        let n = Int((fahrenheit ? celsius * 9 / 5 + 32 : celsius).rounded())
+        let color = RGB(h: 0.6 * (1 - Float(min(max(celsius / 35, 0), 1))), s: 1, v: 1)     // blue when cold, red when hot
+        return [page("\(n)", color), page(fahrenheit ? "F" : "C", color)]
     }
-    static func percent(_ n: Int, prefix: String = "", goodWhenHigh: Bool) -> Frame {
-        let n = min(max(n, 0), prefix.isEmpty ? 100 : 99), good = Float(goodWhenHigh ? n : 100 - n) / 100
-        return draw([(prefix + "\(n)%", RGB(h: 0.33 * good, s: 1, v: 1))])
+    static func battery(_ n: Int) -> [Frame] {
+        [page("\(n)", RGB(h: 0.33 * Float(n) / 100, s: 1, v: 1), bar: CGFloat(n) / 100)]
+    }
+    static func cpu(_ n: Int) -> [Frame] {
+        let color = RGB(h: 0.33 * (1 - Float(n) / 100), s: 1, v: 1)
+        return [page("CP", color), page("\(n)", color)]
     }
 }
 
@@ -61,7 +71,8 @@ final class Info {
     private var weather: (city: String, celsius: Double, at: Date)?, nextFetch = Date.distantPast, askedCity = ""
     private var cpuTicks: (busy: UInt64, total: UInt64) = (0, 0), cpu = 0, nextCPU = Date.distantPast
 
-    /// Changes every 5 seconds. nil when there is nothing to show.
+    static let pageSeconds = 1.8
+    /// Steps through the pages of each chosen item. nil when there is nothing to show.
     func frame(_ s: InfoSettings, now: Date = Date()) -> Frame? {
         sampleCPU(now)
         let city = s.city.trimmingCharacters(in: .whitespaces)
@@ -71,17 +82,17 @@ final class Info {
             switch item {
             case .time:
                 let h24 = !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
-                frames.append(KeyText.time(now, h24: h24))
+                frames += KeyText.time(now, h24: h24)
             case .weather:
                 // Readings older than 2 hours are hidden instead of shown as current.
                 if let w = lock.withLock({ weather }), w.city == city, now.timeIntervalSince(w.at) < 7200 {
-                    frames.append(KeyText.temperature(w.celsius, fahrenheit: s.fahrenheit))
+                    frames += KeyText.temperature(w.celsius, fahrenheit: s.fahrenheit)
                 }
-            case .battery: if let b = Self.battery() { frames.append(KeyText.percent(b, goodWhenHigh: true)) }
-            case .cpu: frames.append(KeyText.percent(cpu, prefix: "C", goodWhenHigh: false))
+            case .battery: if let b = Self.battery() { frames += KeyText.battery(b) }
+            case .cpu: frames += KeyText.cpu(cpu)
             }
         }
-        return frames.isEmpty ? nil : frames[Int(now.timeIntervalSince1970 / 5) % frames.count]
+        return frames.isEmpty ? nil : frames[Int(now.timeIntervalSince1970 / Self.pageSeconds) % frames.count]
     }
 
     static func battery() -> Int? {

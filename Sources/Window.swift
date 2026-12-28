@@ -111,9 +111,9 @@ struct KeyboardView: View {
     let frame: Frame?
     var body: some View {
         Canvas { g, size in
-            let w = size.width / 15, h = size.height / 6
-            for led in Wire.leds {
-                let r = CGRect(x: CGFloat(led / 6) * w, y: CGFloat(led % 6) * h, width: w, height: h).insetBy(dx: 3, dy: 3)
+            let w = size.width / Layout.width, h = size.height / Layout.height
+            for (led, k) in Layout.keys {
+                let r = CGRect(x: k.minX * w, y: k.minY * h, width: k.width * w, height: h).insetBy(dx: 2.5, dy: 2.5)
                 g.fill(Path(roundedRect: r, cornerRadius: 6), with: .color(color(led)))
             }
         }

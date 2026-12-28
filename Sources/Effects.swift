@@ -25,24 +25,24 @@ final class Renderer {
             return .solid(RGB(h: h, s: 1 - 0.5 * flash, v: 0.25 + 0.75 * flash))
         case .bars where rich:      // a rainbow across, brighter towards each bar's tip
             return full { x, y in
-                let height = l.bands[min(x, l.bands.count - 1)] * 6, fill = min(max(height - Float(5 - y), y == 5 ? 0.25 : 0), 1)
-                let up = Float(5 - y) / 5
+                let fill = min(max(band(l, x) * 6 - Float(5 - y), y == 5 ? 0.25 : 0), 1), up = Float(5 - y) / 5
                 return RGB(h: fixedHue.map { $0 + up * 0.08 } ?? hue + Float(x) / 20, s: 1, v: fill * (0.55 + 0.45 * up))
             }
         case .burst where rich:     // a soft glow that spreads from the middle
             return full { x, y in
-                let dx = Float(x) - 7, dy = (Float(y) - 2.5) * 1.6, distance = sqrt(dx * dx + dy * dy)
+                let dx = Float(x) - 8, dy = (Float(y) - 2.5) * 1.6, distance = sqrt(dx * dx + dy * dy)
                 return RGB(h: h + (fixedHue == nil ? distance * 0.035 : 0), s: 1, v: min(max((l.bass * 9 + 1.5 - distance) / 3, 0.03), 1))
             }
         case .bars:     // the bottom row always stays lit, so a frame is never empty
-            return .keys(RGB(h: h, s: 1, v: 1), Wire.leds.filter {
-                let height = Int((l.bands[min(Int($0) / 6, l.bands.count - 1)] * 5).rounded())
-                return 5 - Int($0) % 6 <= height
-            })
+            return .keys(RGB(h: h, s: 1, v: 1), Layout.keys.filter { 5 - Int($1.minY) <= Int((band(l, $1.midX) * 5).rounded()) }.map(\.key).sorted())
         case .burst:
-            return .keys(RGB(h: h, s: 1, v: 1), Wire.leds.filter { abs(Float($0 / 6) - 7) <= 0.5 + l.bass * 7 })
+            return .keys(RGB(h: h, s: 1, v: 1), Layout.keys.filter { abs(Float($1.midX) - 8) <= 0.7 + l.bass * 7.3 }.map(\.key).sorted())
         }
     }
 
-    private func full(_ f: (Int, Int) -> RGB) -> Frame { .full((0..<90).map { f($0 / 6, $0 % 6) }) }
+    private func band(_ l: Levels, _ x: CGFloat) -> Float { l.bands[min(Int(x / Layout.width * CGFloat(l.bands.count)), l.bands.count - 1)] }
+    /// A color for each key from its real position: x in key widths, y as the row.
+    private func full(_ f: (CGFloat, Int) -> RGB) -> Frame {
+        .full((0..<90).map { i in Layout.keys[UInt8(i)].map { f($0.midX, Int($0.minY)) } ?? RGB(0, 0, 0) })
+    }
 }
