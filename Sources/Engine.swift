@@ -32,7 +32,7 @@ final class Engine {
             guard s.on else {
                 if audioOn { audio.stop(); audioOn = false }
                 keyboard.disconnect(); nextConnect = .distantPast; nextAudio = .distantPast
-                show(nil); lock.withLock { _link = nil }; set("Off"); Thread.sleep(forTimeInterval: 0.2); continue
+                show(nil); lock.withLock { _link = nil }; set("Lights are off"); Thread.sleep(forTimeInterval: 0.2); continue
             }
             let infoOnly = s.info.when == .always
             if infoOnly {

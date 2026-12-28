@@ -8,13 +8,14 @@ final class Model: ObservableObject {
     let engine: Engine
     private let store = UserDefaults.standard
     @Published var on: Bool { didSet { store.set(on, forKey: "on"); apply() } }
-    @Published var effect: Effect { didSet { store.set(effect.rawValue, forKey: "effect"); apply() } }
+    @Published var effect: Effect { didSet { store.set(effect.rawValue, forKey: "effect"); apply(); if !on { on = true } } }
     @Published var color: Int { didSet { store.set(color, forKey: "color"); apply() } }
     @Published var gain: Int { didSet { store.set(gain, forKey: "gain"); apply() } }
     @Published var info: InfoSettings {
         didSet {
             store.set(info.when.rawValue, forKey: "infoWhen"); store.set(info.items.map(\.rawValue), forKey: "infoItems")
             store.set(info.city, forKey: "city"); store.set(info.fahrenheit, forKey: "fahrenheit"); apply()
+            if !on, info.when != .never { on = true }     // choosing something to show turns the lights on
         }
     }
     @Published var status = "Starting…"
@@ -57,7 +58,7 @@ struct MainView: View {
                     Label(link.rawValue, systemImage: link == .cable ? "cable.connector" : "dot.radiowaves.left.and.right").foregroundStyle(.secondary)
                 }
                 Spacer()
-                Toggle("Lighting", isOn: $model.on).toggleStyle(.switch)
+                Toggle("Lights", isOn: $model.on).toggleStyle(.switch)
             }
             KeyboardView(frame: model.frame)
             Picker("Effect", selection: $model.effect) {
@@ -89,6 +90,11 @@ struct MainView: View {
                     Spacer()
                     Link("Weather data by Open-Meteo.com", destination: URL(string: "https://open-meteo.com/")!).font(.caption)
                 }
+            }
+            if !model.on {
+                Button("Turn Lights On") { model.on = true }.buttonStyle(.borderedProminent)
+            } else if model.info.when != .never, model.info.items.contains(.weather), model.info.city.isEmpty {
+                Text("Type a city above and press Return to show the weather.").font(.caption).foregroundStyle(.orange)
             }
             if model.status.contains("Input Monitoring") {
                 Button("Open Input Monitoring Settings…") { model.openPrivacy("Privacy_ListenEvent") }

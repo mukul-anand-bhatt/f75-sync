@@ -42,7 +42,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m.addItem(withTitle: model.engine.status, action: nil, keyEquivalent: "")
         add(m, "Open F75 Sync", #selector(showWindow))
         m.addItem(.separator())
-        add(m, "Lighting", #selector(toggle), on: model.on)
+        add(m, "Lights", #selector(toggle), on: model.on)
         m.addItem(.separator())
         for e in Effect.allCases { add(m, e.rawValue, #selector(pickEffect(_:)), on: e == model.effect).representedObject = e.rawValue }
         m.addItem(.separator())
