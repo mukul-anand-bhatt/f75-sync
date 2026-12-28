@@ -10,7 +10,7 @@ Bug reports, effects and support for more keyboards are welcome.
 "F75 Sync.app/Contents/MacOS/F75Sync" --effect-test "Spectrum Bars"      # 6 seconds on a real keyboard
 ```
 
-Play some music during an effect test, and quit the menu bar app first.
+Play some music during an effect test, and quit the app first.
 
 ## Where things are
 
@@ -22,7 +22,8 @@ Play some music during an effect test, and quit the menu bar app first.
 | `Sources/Analyzer.swift` | Bass, mids, treble and beat detection |
 | `Sources/Effects.swift` | Effects |
 | `Sources/Engine.swift` | The main loop |
-| `Sources/main.swift` | Menu bar app |
+| `Sources/Window.swift` | Window, live keyboard view and saved choices |
+| `Sources/main.swift` | App startup and menu bar icon |
 
 ## Rules that protect people's keyboards
 

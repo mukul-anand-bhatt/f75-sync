@@ -2,7 +2,7 @@
 
 Music sync for the AULA F75 keyboard on a Mac, over Bluetooth.
 
-F75 Sync is a small menu bar app. It listens to whatever your Mac is playing and lights up the keyboard in time with it.
+F75 Sync is a small Mac app with a window and a menu bar icon. It listens to whatever your Mac is playing and lights up the keyboard in time with it.
 
 > Unofficial project. Not affiliated with or endorsed by AULA. Use at your own risk.
 
@@ -31,7 +31,7 @@ open "F75 Sync.app"
 1. Connect the keyboard over Bluetooth.
 2. Allow **system audio recording** when macOS asks.
 3. Turn on F75 Sync in **System Settings > Privacy & Security > Input Monitoring**.
-4. Quit F75 Sync from its menu, reopen it and play some music.
+4. Quit F75 Sync, reopen it and play some music.
 
 Rebuilding the app can make macOS ask for both permissions again.
 
@@ -61,7 +61,7 @@ The app sends two commands: a model check and a temporary live color. It contain
 
 ## Troubleshooting
 
-The first line of the menu shows the current status.
+The top of the window shows the current status. Closing the window doesn't stop the sync; click the Dock icon to bring it back.
 
 | Status | Try this |
 |---|---|

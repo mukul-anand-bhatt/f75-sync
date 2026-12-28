@@ -5,13 +5,15 @@ struct Settings { var on = true, effect = Effect.pulse, hue: Float? = nil, gain:
 /// Audio in, colors out, on one background thread.
 final class Engine {
     private let lock = NSLock()
-    private var _settings = Settings(), _status = "Starting…", quitting = false
+    private var _settings = Settings(), _status = "Starting…", _frame: Frame?, quitting = false
     private(set) var framesSent = 0, slowest = 0.0, heardSound = false
     private let finished = DispatchSemaphore(value: 0)
     var settings: Settings {
         get { lock.withLock { _settings } }
         set { lock.withLock { _settings = newValue } }
     }
+    /// What the keyboard is showing now; nil when nothing is being sent.
+    var frame: Frame? { lock.withLock { _frame } }
     var status: String { lock.withLock { _status } }
 
     func start() { Thread.detachNewThread { self.run() } }
@@ -29,7 +31,7 @@ final class Engine {
             guard s.on else {
                 if audioOn { audio.stop(); audioOn = false }
                 keyboard.disconnect(); nextConnect = .distantPast; nextAudio = .distantPast
-                set("Off"); Thread.sleep(forTimeInterval: 0.2); continue
+                show(nil); set("Off"); Thread.sleep(forTimeInterval: 0.2); continue
             }
             if !audioOn || audio.stalled, now > nextAudio {
                 nextAudio = now.addingTimeInterval(3)
@@ -42,12 +44,13 @@ final class Engine {
             let levels = analyzer.process(audio.latest(), rate: audio.rate, dt: dt, gain: s.gain)
             if !levels.silent { lastSound = now; heardSound = true }
             let playing = now.timeIntervalSince(lastSound) < 2
+            if keyboard.state != .ready || !playing { show(nil) }
             if keyboard.state == .ready, playing {
                 // After 2 s of silence we stop sending and the keyboard's own lighting returns.
                 let f = renderer.frame(s.effect, levels, dt: dt, fixedHue: s.hue)
                 if f != previous || now.timeIntervalSince(lastSent) > 0.1 {
                     let began = Date()
-                    if keyboard.send(f) { framesSent += 1 }
+                    if keyboard.send(f) { framesSent += 1; show(f) }
                     lastSent = now; previous = f
                     slowest = max(slowest, Date().timeIntervalSince(began))
                 }
@@ -63,5 +66,6 @@ final class Engine {
             Thread.sleep(forTimeInterval: max(0.004, 0.033 - Date().timeIntervalSince(now)))
         }
     }
+    private func show(_ f: Frame?) { lock.withLock { _frame = f } }
     private func set(_ s: String) { lock.withLock { _status = s } }
 }
