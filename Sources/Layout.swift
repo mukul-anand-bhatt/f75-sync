@@ -16,6 +16,15 @@ enum Layout {
         row(5, [(5, 0, 1.25), (11, 1.25, 1.25), (17, 2.5, 1.25), (35, 3.75, 6.25), (53, 10, 1.25), (59, 11.25, 1.25), (77, 13, 1), (83, 14, 1), (89, 15, 1)])
         return k
     }()
+    static let labels: [UInt8: String] = {
+        var l: [UInt8: String] = [0: "Esc", 79: "⌫", 85: "Del", 2: "Tab", 86: "PgUp", 3: "Caps", 81: "Enter", 87: "PgDn", 4: "Shift", 70: "Shift", 82: "↑", 88: "End",
+                                  5: "Ctrl", 11: "Win", 17: "Alt", 53: "Fn", 59: "Ctrl", 77: "←", 83: "↓", 89: "→"]
+        for i in 1...12 { l[UInt8(6 + i * 6)] = "F\(i)" }
+        for (first, text) in [(1, "`1234567890-="), (8, "QWERTYUIOP[]\\"), (9, "ASDFGHJKL;'"), (10, "ZXCVBNM,./")] {
+            for (i, ch) in text.enumerated() { l[UInt8(first + i * 6)] = String(ch) }
+        }
+        return l
+    }()
     static func row(_ y: Int) -> [(led: UInt8, mid: CGFloat)] {
         keys.filter { Int($0.value.minY) == y }.map { ($0.key, $0.value.midX) }.sorted { $0.mid < $1.mid }
     }

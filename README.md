@@ -53,7 +53,10 @@ Effects that light individual keys need more Bluetooth packets, so they update m
 
 ## Info on the keys
 
-The keys can spell out the **time**, **weather temperature**, your **Mac's battery** and **CPU load**, either when the music stops or all the time. Numbers are drawn two big digits at a time: the time shows the hour in blue, then the minutes in pink. Battery adds a level bar on the bottom row, and CPU load starts with `CP`. For weather, type a city and press Return.
+The keys can spell out the **time**, **weather temperature**, your **Mac's battery** and **CPU load**, either when the music stops or all the time. There are two styles:
+
+- **Number Keys** lights the keys printed with the answer. For 10:48, F10 glows blue, `4` pink and `8` green. A digit that repeats, as in 10:44, is white. `W`, `B` or `C` in orange means weather, battery or CPU. Best for solid keycaps.
+- **Big Digits** draws two digits at a time across the board: the time shows the hour in blue, then the minutes in pink. Battery adds a level bar on the bottom row, and CPU load starts with `CP`. For weather, type a city and press Return.
 
 Lighting the keys all the time uses more keyboard battery and may keep the keyboard from sleeping.
 

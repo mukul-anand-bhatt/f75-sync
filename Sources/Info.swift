@@ -3,8 +3,9 @@ import IOKit.ps
 
 enum InfoItem: String, CaseIterable { case time = "Time", weather = "Weather", battery = "Battery", cpu = "CPU" }
 enum InfoWhen: String, CaseIterable { case never = "Never", idle = "When Music Stops", always = "Always" }
+enum InfoStyle: String, CaseIterable { case numberKeys = "Number Keys", bigDigits = "Big Digits" }
 struct InfoSettings: Equatable {
-    var when = InfoWhen.never, items: Set<InfoItem> = [.time], city = "", fahrenheit = false
+    var when = InfoWhen.never, style = InfoStyle.numberKeys, items: Set<InfoItem> = [.time], city = "", fahrenheit = false
 }
 
 /// Draws big characters by picking the keys that really line up, row by row.
@@ -65,34 +66,61 @@ enum KeyText {
     }
 }
 
+/// Lights the keys that are printed with the answer. Works well with solid keycaps, where
+/// light only shows around each key. First digit pink, second digit green, both the same = white.
+enum KeyLabels {
+    static let hour = RGB(0, 120, 255), first = RGB(255, 0, 120), second = RGB(0, 255, 60), both = RGB(255, 255, 255), name = RGB(255, 140, 0)
+    static func digit(_ n: Int) -> UInt8 { UInt8(n == 0 ? 61 : 1 + n * 6) }     // 1...9, then 0
+    static func fKey(_ n: Int) -> UInt8 { UInt8(6 + n * 6) }                    // F1...F12
+    static let w: UInt8 = 14, b: UInt8 = 34, c: UInt8 = 22, minus: UInt8 = 67
+
+    static func number(_ n: Int, padded: Bool = false) -> [KeyGroup] {
+        let n = min(abs(n), 199)
+        if n < 10, !padded { return [KeyGroup(color: second, ids: [digit(n)])] }
+        let tens = digit(n / 10 % 10), ones = digit(n % 10)
+        var g = tens == ones ? [KeyGroup(color: both, ids: [tens])] : [KeyGroup(color: first, ids: [tens]), KeyGroup(color: second, ids: [ones])]
+        if n >= 100, tens != digit(1), ones != digit(1) { g.append(KeyGroup(color: hour, ids: [digit(1)])) }
+        return g
+    }
+    static func time(_ date: Date) -> Frame {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return .groups([KeyGroup(color: hour, ids: [fKey((c.hour! + 11) % 12 + 1)])] + number(c.minute!, padded: true))
+    }
+    static func labeled(_ key: UInt8, _ n: Int) -> Frame {
+        .groups([KeyGroup(color: name, ids: n < 0 ? [key, minus] : [key])] + number(n))
+    }
+}
+
 /// Collects the numbers and picks which one to show. Used from the engine thread.
 final class Info {
     private let lock = NSLock()
     private var weather: (city: String, celsius: Double, at: Date)?, nextFetch = Date.distantPast, askedCity = ""
     private var cpuTicks: (busy: UInt64, total: UInt64) = (0, 0), cpu = 0, nextCPU = Date.distantPast
 
-    static let pageSeconds = 1.8
+    static func pageSeconds(_ s: InfoStyle) -> Double { s == .numberKeys ? 4 : 1.8 }
     /// Steps through the pages of each chosen item. nil when there is nothing to show.
     func frame(_ s: InfoSettings, now: Date = Date()) -> Frame? {
         sampleCPU(now)
         let city = s.city.trimmingCharacters(in: .whitespaces)
         if s.items.contains(.weather), !city.isEmpty { refreshWeather(city, now) }
         var frames: [Frame] = []
+        let labels = s.style == .numberKeys
         for item in InfoItem.allCases where s.items.contains(item) {
             switch item {
             case .time:
                 let h24 = !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
-                frames += KeyText.time(now, h24: h24)
+                frames += labels ? [KeyLabels.time(now)] : KeyText.time(now, h24: h24)
             case .weather:
                 // Readings older than 2 hours are hidden instead of shown as current.
                 if let w = lock.withLock({ weather }), w.city == city, now.timeIntervalSince(w.at) < 7200 {
-                    frames += KeyText.temperature(w.celsius, fahrenheit: s.fahrenheit)
+                    frames += labels ? [KeyLabels.labeled(KeyLabels.w, Int((s.fahrenheit ? w.celsius * 9 / 5 + 32 : w.celsius).rounded()))]
+                                     : KeyText.temperature(w.celsius, fahrenheit: s.fahrenheit)
                 }
-            case .battery: if let b = Self.battery() { frames += KeyText.battery(b) }
-            case .cpu: frames += KeyText.cpu(cpu)
+            case .battery: if let b = Self.battery() { frames += labels ? [KeyLabels.labeled(KeyLabels.b, b)] : KeyText.battery(b) }
+            case .cpu: frames += labels ? [KeyLabels.labeled(KeyLabels.c, cpu)] : KeyText.cpu(cpu)
             }
         }
-        return frames.isEmpty ? nil : frames[Int(now.timeIntervalSince1970 / Self.pageSeconds) % frames.count]
+        return frames.isEmpty ? nil : frames[Int(now.timeIntervalSince1970 / Self.pageSeconds(s.style)) % frames.count]
     }
 
     static func battery() -> Int? {

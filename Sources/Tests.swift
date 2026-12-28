@@ -49,6 +49,11 @@ func selfTest() -> Bool {
     }
     let digits = (0...9).map { KeyText.keys("\($0)", x: 2.25, charWidth: 4.5, gap: 1.5) }
     check("all ten digits look different", Set(digits).count == 10)
+    func lit(_ f: Frame) -> [String] { guard case .groups(let g) = f else { return [] }; return g.flatMap(\.ids).map { Layout.labels[$0] ?? "?" } }
+    check("number keys 22:48", lit(KeyLabels.time(at)) == ["F10", "4", "8"])
+    check("number keys -5", lit(KeyLabels.labeled(KeyLabels.w, -5)) == ["W", "-", "5"])
+    check("number keys 100", lit(KeyLabels.labeled(KeyLabels.b, 100)) == ["B", "0", "1"])
+    check("number keys 77 and 9", lit(KeyLabels.labeled(KeyLabels.c, 77)) == ["C", "7"] && lit(KeyLabels.labeled(KeyLabels.c, 9)) == ["C", "9"])
     check("no items shows nothing", Info().frame(InfoSettings(when: .always, items: [])) == nil)
     return ok
 }

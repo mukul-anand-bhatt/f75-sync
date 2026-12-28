@@ -14,7 +14,7 @@ final class Model: ObservableObject {
     @Published var info: InfoSettings {
         didSet {
             store.set(info.when.rawValue, forKey: "infoWhen"); store.set(info.items.map(\.rawValue), forKey: "infoItems")
-            store.set(info.city, forKey: "city"); store.set(info.fahrenheit, forKey: "fahrenheit"); apply()
+            store.set(info.style.rawValue, forKey: "infoStyle"); store.set(info.city, forKey: "city"); store.set(info.fahrenheit, forKey: "fahrenheit"); apply()
             if !on, info.when != .never { on = true }     // choosing something to show turns the lights on
         }
     }
@@ -31,6 +31,7 @@ final class Model: ObservableObject {
         color = min(max(store.integer(forKey: "color"), 0), colorChoices.count - 1)
         gain = min(max(store.integer(forKey: "gain"), 0), gainChoices.count - 1)
         info = InfoSettings(when: InfoWhen(rawValue: store.string(forKey: "infoWhen") ?? "") ?? .never,
+                            style: InfoStyle(rawValue: store.string(forKey: "infoStyle") ?? "") ?? .numberKeys,
                             items: Set((store.stringArray(forKey: "infoItems") ?? ["Time"]).compactMap(InfoItem.init)),
                             city: store.string(forKey: "city") ?? "", fahrenheit: store.bool(forKey: "fahrenheit"))
         cityDraft = info.city
@@ -83,6 +84,13 @@ struct MainView: View {
                                                         set: { if $0 { model.info.items.insert(item) } else { model.info.items.remove(item) } }))
                 }
             }
+            if model.info.when != .never {
+                HStack {
+                    Picker("Style", selection: $model.info.style) { ForEach(InfoStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).fixedSize()
+                    Text(model.info.style == .numberKeys ? "Blue = hour, pink then green = minutes, white = same digit." : "Two big digits at a time.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             if model.info.items.contains(.weather) {
                 HStack {
                     TextField("City, then press Return", text: $model.cityDraft).onSubmit { model.info.city = model.cityDraft }.frame(width: 200)
@@ -115,6 +123,7 @@ struct KeyboardView: View {
             for (led, k) in Layout.keys {
                 let r = CGRect(x: k.minX * w, y: k.minY * h, width: k.width * w, height: h).insetBy(dx: 2.5, dy: 2.5)
                 g.fill(Path(roundedRect: r, cornerRadius: 6), with: .color(color(led)))
+                if let t = Layout.labels[led] { g.draw(Text(t).font(.system(size: 10)).foregroundStyle(.white.opacity(0.75)), at: CGPoint(x: r.midX, y: r.midY)) }
             }
         }
         .frame(height: 220).padding(12)
