@@ -1,12 +1,13 @@
 import Foundation
 
 enum Effect: String, CaseIterable {
-    case pulse = "Bass Pulse", blend = "Color Blend", beat = "Beat Switch", bars = "Spectrum Bars", burst = "Center Burst"
-    var perKey: Bool { self == .bars || self == .burst }
+    case pulse = "Bass Pulse", blend = "Color Blend", beat = "Beat Switch", rainbow = "Rainbow Bars", bars = "Spectrum Bars", burst = "Center Burst", jump = "Jump Game"
+    var needsMusic: Bool { self != .jump }
+    var usesColor: Bool { ![.blend, .rainbow, .jump].contains(self) }
 }
 
 final class Renderer {
-    private var hue: Float = 0, flash: Float = 0
+    private var hue: Float = 0, flash: Float = 0, game = JumpGame()
 
     /// fixedHue nil = colors drift with the music. rich = a color per key, for the cable.
     func frame(_ e: Effect, _ l: Levels, dt: Float, fixedHue: Float?, rich: Bool = false) -> Frame {
@@ -23,6 +24,22 @@ final class Renderer {
             return .solid(RGB(c(l.bass), c(l.mid * 0.8), c(l.treble)))
         case .beat:
             return .solid(RGB(h: h, s: 1 - 0.5 * flash, v: 0.25 + 0.75 * flash))
+        case .jump:
+            return game.frame(dt: dt)
+        case .rainbow where rich:
+            return full { x, y in
+                let fill = y == 5 ? 1 : min(max(band(l, x) * 5.4 - Float(4 - y), 0), 1)
+                return RGB(h: Float(x / Layout.width) * 0.83, s: 1, v: fill)
+            }
+        case .rainbow:  // eight bars, each its own color; the bottom row always shows them all
+            let count = 8
+            var ids = [[UInt8]](repeating: [], count: count)
+            for (led, k) in Layout.keys {
+                let bar = min(Int(k.midX / Layout.width * CGFloat(count)), count - 1)
+                let level = max(l.bands[bar * 15 / count], l.bands[min(bar * 15 / count + 1, 14)])
+                if 5 - Int(k.minY) <= Int((level * 5).rounded()) { ids[bar].append(led) }
+            }
+            return .groups((0..<count).filter { !ids[$0].isEmpty }.map { KeyGroup(color: RGB(h: Float($0) / Float(count) * 0.95, s: 1, v: 1), ids: ids[$0].sorted()) })
         case .bars where rich:      // a rainbow across, brighter towards each bar's tip
             return full { x, y in
                 let fill = min(max(band(l, x) * 6 - Float(5 - y), y == 5 ? 0.25 : 0), 1), up = Float(5 - y) / 5

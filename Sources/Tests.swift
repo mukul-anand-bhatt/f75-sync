@@ -26,7 +26,7 @@ func selfTest() -> Bool {
     for e in Effect.allCases {
         let r = Renderer()
         let n = [Levels(), lo, mi, hi].map { Wire.packets(r.frame(e, $0, dt: 0.033, fixedHue: nil)).count }
-        check("\(e.rawValue) packets per frame \(n)", e.perKey ? n.allSatisfy { $0 <= 7 } : n == [1, 1, 1, 1])
+        check("\(e.rawValue) packets per frame \(n)", [.pulse, .blend, .beat].contains(e) ? n == [1, 1, 1, 1] : n.allSatisfy { $0 <= 8 })
     }
     let wired = Wire.cablePacket(.groups([KeyGroup(color: RGB(1, 2, 3), ids: [0]), KeyGroup(color: RGB(4, 5, 6), ids: [89])]))
     check("cable color packet", wired.count == 520 && Array(wired[0..<11]) == [6, 8, 0, 0, 1, 0, 0x7A, 1, 1, 2, 3] && Array(wired[275..<278]) == [4, 5, 6] && wired.reduce(0) { $0 + Int($1) } == 6 + 8 + 1 + 0x7A + 1 + 21)
@@ -54,6 +54,22 @@ func selfTest() -> Bool {
     check("number keys -5", lit(KeyLabels.labeled(KeyLabels.t, -5)) == ["T", "-", "5"])
     check("number keys 100", lit(KeyLabels.labeled(KeyLabels.b, 100)) == ["B", "0", "1"])
     check("number keys 77 and 9", lit(KeyLabels.labeled(KeyLabels.c, 77)) == ["C", "7"] && lit(KeyLabels.labeled(KeyLabels.c, 9)) == ["C", "9"])
+    if case .groups(let g) = Renderer().frame(.rainbow, Levels(), dt: 0.03, fixedHue: nil) {
+        check("rainbow bars: \(g.count) colors on the bottom row, no key twice", Set(g.map { "\($0.color)" }).count == g.count && Set(g.flatMap(\.ids)) == Set(Layout.row(5).map(\.led)))
+    } else { check("rainbow bars", false) }
+    var game = JumpGame(), heights = Set<Int>(), crash = false, coins = 0, most = 0
+    let column = (0...4).compactMap { JumpGame.key($0, JumpGame.playerX) }
+    for _ in 0..<400 {
+        let f = game.frame(dt: 0.03)
+        guard case .groups(let g) = f else { continue }
+        let me = g.first { $0.color == JumpGame.player }!.ids
+        heights.insert(4 - me.map { Int(Layout.keys[$0]!.minY) }.max()!)
+        if me.count != 2 || !Set(me).isSubset(of: Set(column)) || Set(g.flatMap(\.ids)).count != g.flatMap(\.ids).count { crash = true }
+        if let p = g.first(where: { $0.color == JumpGame.pipe }), let foot = JumpGame.key(4, JumpGame.playerX), p.ids.contains(foot), me.contains(where: { Layout.keys[$0]!.minY == 4 }) { crash = true }
+        if g.contains(where: { $0.color == JumpGame.coin }) { coins += 1 }
+        most = max(most, Wire.packets(f).count)
+    }
+    check("jump game: clears every pipe, heights \(heights.sorted()), coins, \(most) packets", !crash && heights == [0, 1, 2] && coins > 0 && most <= 4)
     check("no items shows nothing", Info().frame(InfoSettings(when: .always, items: [])) == nil)
     return ok
 }

@@ -34,8 +34,8 @@ final class Engine {
                 keyboard.disconnect(); nextConnect = .distantPast; nextAudio = .distantPast
                 show(nil); lock.withLock { _link = nil }; set("Lights are off"); Thread.sleep(forTimeInterval: 0.2); continue
             }
-            let infoOnly = s.info.when == .always
-            if infoOnly {
+            let infoOnly = s.info.when == .always, game = !infoOnly && !s.effect.needsMusic
+            if infoOnly || game {
                 if audioOn { audio.stop(); audioOn = false; nextAudio = .distantPast }
             } else if !audioOn || audio.stalled, now > nextAudio {
                 nextAudio = now.addingTimeInterval(3)
@@ -48,7 +48,7 @@ final class Engine {
 
             let levels = analyzer.process(audio.latest(), rate: audio.rate, dt: dt, gain: s.gain)
             if !levels.silent { lastSound = now; heardSound = true }
-            let playing = !infoOnly && now.timeIntervalSince(lastSound) < 2
+            let playing = game || !infoOnly && now.timeIntervalSince(lastSound) < 2
             let infoFrame = !playing && s.info.when != .never ? info.frame(s.info, now: now) : nil
             if keyboard.state != .ready || !(playing || infoFrame != nil) { show(nil) }
             if keyboard.state == .ready, playing || infoFrame != nil {
@@ -66,7 +66,7 @@ final class Engine {
             case .searching: set("Keyboard not found")
             case .noReply: set("Keyboard isn't answering, retrying")
             case .wrongModel: set("This keyboard isn't an AULA F75")
-            case .ready: set(infoFrame != nil ? "Showing info" : infoOnly ? "Nothing to show" : audioError ?? (playing ? "Syncing to music" : "Waiting for sound"))
+            case .ready: set(infoFrame != nil ? "Showing info" : infoOnly ? "Nothing to show" : audioError ?? (game ? "Playing animation" : playing ? "Syncing to music" : "Waiting for sound"))
             }
             lock.withLock { _link = keyboard.link }
             // ~30 updates a second leaves Bluetooth room for typing. The cable can do 60.

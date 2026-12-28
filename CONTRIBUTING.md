@@ -24,6 +24,7 @@ Play some music during an effect test, and quit the app first.
 | `Sources/Analyzer.swift` | Bass, mids, treble and beat detection |
 | `Sources/Effects.swift` | Effects |
 | `Sources/Info.swift` | Time, weather, battery and CPU on the keys |
+| `Sources/JumpGame.swift` | Jump Game animation |
 | `Sources/Engine.swift` | The main loop |
 | `Sources/Window.swift` | Window, live keyboard view and saved choices |
 | `Sources/main.swift` | App startup and menu bar icon |

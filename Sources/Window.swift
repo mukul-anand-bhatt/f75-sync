@@ -8,7 +8,10 @@ final class Model: ObservableObject {
     let engine: Engine
     private let store = UserDefaults.standard
     @Published var on: Bool { didSet { store.set(on, forKey: "on"); apply() } }
-    @Published var effect: Effect { didSet { store.set(effect.rawValue, forKey: "effect"); apply(); if !on { on = true } } }
+    @Published var effect: Effect { didSet { store.set(effect.rawValue, forKey: "effect"); apply()
+            if !on { on = true }
+            if info.when == .always { info.when = .idle }     // otherwise the info would hide the effect
+         } }
     @Published var color: Int { didSet { store.set(color, forKey: "color"); apply() } }
     @Published var gain: Int { didSet { store.set(gain, forKey: "gain"); apply() } }
     @Published var info: InfoSettings {
@@ -53,7 +56,7 @@ struct MainView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Circle().fill(["Syncing to music", "Showing info"].contains(model.status) ? .green : model.on ? .orange : .gray).frame(width: 8, height: 8)
+                Circle().fill(["Syncing to music", "Showing info", "Playing animation"].contains(model.status) ? .green : model.on ? .orange : .gray).frame(width: 8, height: 8)
                 Text(model.status)
                 if let link = model.link {
                     Label(link.rawValue, systemImage: link == .cable ? "cable.connector" : "dot.radiowaves.left.and.right").foregroundStyle(.secondary)
@@ -62,13 +65,19 @@ struct MainView: View {
                 Toggle("Lights", isOn: $model.on).toggleStyle(.switch)
             }
             KeyboardView(frame: model.frame)
-            Picker("Effect", selection: $model.effect) {
-                ForEach(Effect.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden()
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(Effect.allCases, id: \.self) { e in
+                    Button { model.effect = e } label: {
+                        Text(e.rawValue).frame(maxWidth: .infinity).padding(.vertical, 6)
+                            .background(model.effect == e ? Color.accentColor : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                            .foregroundStyle(model.effect == e ? .white : .primary).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityAddTraits(model.effect == e ? .isSelected : [])
+                }
+            }
             HStack(spacing: 24) {
                 Picker("Color", selection: $model.color) {
                     ForEach(colorChoices.indices, id: \.self) { Text(colorChoices[$0].name).tag($0) }
-                }.disabled(model.effect == .blend)
+                }.disabled(!model.effect.usesColor)
                 Picker("Sensitivity", selection: $model.gain) {
                     ForEach(gainChoices.indices, id: \.self) { Text(gainChoices[$0].name).tag($0) }
                 }

@@ -46,8 +46,10 @@ Update rates were measured over Bluetooth on one keyboard.
 | Bass Pulse | The whole board pulses with the bass | about 29 |
 | Color Blend | Bass is red, mids green, treble blue | about 27 |
 | Beat Switch | New color on every beat | about 27 |
+| Rainbow Bars | Eight bars from bass to treble, each its own color | about 8 |
 | Spectrum Bars | Equalizer bars across the keys | about 15 |
 | Center Burst | Bass spreads out from the middle | about 9 |
+| Jump Game | A little runner that jumps pipes and bumps blocks. Needs no music | about 10 |
 
 Effects that light individual keys need more Bluetooth packets, so they update more slowly. Over the cable, Spectrum Bars and Center Burst use a different color for each key.
 
