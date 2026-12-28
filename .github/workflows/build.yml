@@ -1,5 +1,6 @@
 name: build
-on: [push, pull_request]
+# Started by hand from the Actions tab: Mac machines are often in short supply.
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:

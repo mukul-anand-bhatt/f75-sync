@@ -19,21 +19,27 @@ It does music sync and plays animations. It doesn't remap keys, record macros or
 ## Requirements
 
 - An Apple Silicon Mac with macOS 14.4 or later (developed on macOS 27; older versions are untested)
-- Xcode or its Command Line Tools, to build the app
 
 ## Install
 
-There is no prebuilt download yet. Run these from the project folder:
+This is a beta, tested on one Mac and one keyboard so far.
+
+1. Download `F75-Sync.zip` from the [Releases page](https://github.com/mukul-anand-bhatt/f75-sync/releases), unzip it and drag **F75 Sync** into **Applications**.
+2. Open it. macOS will block it, because the app isn't notarized by Apple. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only do this once per download.
+3. Connect the keyboard over Bluetooth, or plug it in and switch it to wired mode.
+4. Allow **system audio recording** when macOS asks, and turn on F75 Sync in **System Settings > Privacy & Security > Input Monitoring**.
+5. Quit F75 Sync, reopen it and play some music.
+
+If you'd rather not run a downloaded app that Apple hasn't checked, build it yourself.
+
+### Build it yourself
+
+You need Xcode or its Command Line Tools (`xcode-select --install`). From the project folder:
 
 ```sh
 ./build.sh
 open "F75 Sync.app"
 ```
-
-1. Connect the keyboard over Bluetooth, or plug it in and switch it to wired mode.
-2. Allow **system audio recording** when macOS asks.
-3. Turn on F75 Sync in **System Settings > Privacy & Security > Input Monitoring**.
-4. Quit F75 Sync, reopen it and play some music.
 
 Rebuilding the app can make macOS ask for both permissions again. To avoid that, run `./local-signing.sh` once before building. It creates a signing certificate that exists only on your Mac.
 
