@@ -70,6 +70,24 @@ func selfTest() -> Bool {
         most = max(most, Wire.packets(f).count)
     }
     check("jump game: clears every pipe, heights \(heights.sorted()), coins, \(most) packets", !crash && heights == [0, 1, 2] && coins > 0 && most <= 4)
+    var sea = Waves(), jump = 0, changed = 0, steps = 0, packets = 0
+    var lastFull = [RGB](), lastStep: Frame?, share: Float = 0, topDry = true
+    let top = Layout.row(0).map(\.led)
+    for i in 0..<1200 {
+        sea.advance(1 / 60)
+        if case .full(let c) = sea.smooth() {
+            for (a, b) in zip(c, lastFull) { jump = max(jump, abs(Int(a.r) - Int(b.r)), abs(Int(a.g) - Int(b.g)), abs(Int(a.b) - Int(b.b))) }
+            lastFull = c
+            if top.contains(where: { c[Int($0)] != RGB(0, 0, 0) }) { topDry = false }
+        }
+        if i % 8 == 0 {     // Bluetooth pace
+            let f = sea.stepped(); packets = max(packets, Wire.packets(f).count)
+            if let l = lastStep { changed += Layout.keys.keys.filter { l.color($0) != f.color($0) }.count; steps += 1 }
+            lastStep = f; share += Float(Layout.keys.keys.filter { f.color($0) != nil }.count) / 80 / 150
+        }
+    }
+    check("waves: biggest color step \(jump)/255 on cable; \(changed / steps) of 80 keys change per Bluetooth update, \(packets) packets", jump <= 14 && changed / steps <= 16 && packets <= 6)
+    check("waves fill about half the board (\(Int(share * 100))% of keys), F-row stays dark", (0.38...0.58).contains(share) && topDry)
     check("no items shows nothing", Info().frame(InfoSettings(when: .always, items: [])) == nil)
     return ok
 }

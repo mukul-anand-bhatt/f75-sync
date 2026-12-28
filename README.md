@@ -50,6 +50,7 @@ Update rates were measured over Bluetooth on one keyboard.
 | Spectrum Bars | Equalizer bars across the keys | about 15 |
 | Center Burst | Bass spreads out from the middle | about 9 |
 | Jump Game | A little runner that jumps pipes and bumps blocks. Needs no music | about 10 |
+| Water Waves | Blue water in the lower half with waves along the surface. Needs no music. Smoothest over the cable | about 8 |
 
 Effects that light individual keys need more Bluetooth packets, so they update more slowly. Over the cable, Spectrum Bars and Center Burst use a different color for each key.
 

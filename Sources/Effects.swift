@@ -1,13 +1,13 @@
 import Foundation
 
 enum Effect: String, CaseIterable {
-    case pulse = "Bass Pulse", blend = "Color Blend", beat = "Beat Switch", rainbow = "Rainbow Bars", bars = "Spectrum Bars", burst = "Center Burst", jump = "Jump Game"
-    var needsMusic: Bool { self != .jump }
-    var usesColor: Bool { ![.blend, .rainbow, .jump].contains(self) }
+    case pulse = "Bass Pulse", blend = "Color Blend", beat = "Beat Switch", rainbow = "Rainbow Bars", bars = "Spectrum Bars", burst = "Center Burst", jump = "Jump Game", waves = "Water Waves"
+    var needsMusic: Bool { self != .jump && self != .waves }
+    var usesColor: Bool { ![.blend, .rainbow, .jump, .waves].contains(self) }
 }
 
 final class Renderer {
-    private var hue: Float = 0, flash: Float = 0, game = JumpGame()
+    private var hue: Float = 0, flash: Float = 0, game = JumpGame(), waves = Waves()
 
     /// fixedHue nil = colors drift with the music. rich = a color per key, for the cable.
     func frame(_ e: Effect, _ l: Levels, dt: Float, fixedHue: Float?, rich: Bool = false) -> Frame {
@@ -24,6 +24,9 @@ final class Renderer {
             return .solid(RGB(c(l.bass), c(l.mid * 0.8), c(l.treble)))
         case .beat:
             return .solid(RGB(h: h, s: 1 - 0.5 * flash, v: 0.25 + 0.75 * flash))
+        case .waves:
+            waves.advance(dt)
+            return rich ? waves.smooth() : waves.stepped()
         case .jump:
             return game.frame(dt: dt)
         case .rainbow where rich:
