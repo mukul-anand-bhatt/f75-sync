@@ -2,12 +2,31 @@ import Foundation
 
 enum Effect: String, CaseIterable {
     case pulse = "Bass Pulse", blend = "Color Blend", beat = "Beat Switch", rainbow = "Rainbow Bars", bars = "Spectrum Bars", burst = "Center Burst", jump = "Jump Game", waves = "Water Waves"
-    var needsMusic: Bool { self != .jump && self != .waves }
-    var usesColor: Bool { ![.blend, .rainbow, .jump, .waves].contains(self) }
+    case snake = "Snake", duel = "Brick Duel", blocks = "Falling Blocks", space = "Space Battle", muncher = "Dot Muncher"
+    case aquarium = "Aquarium", heart = "Heart Monitor", rocket = "Rocket Launch", campfire = "Campfire", storm = "Thunderstorm"
+    /// The effects in Animations.swift. They play by themselves and pick their own colors.
+    var animation: (any Animation.Type)? {
+        switch self {
+        case .snake: return Snake.self
+        case .duel: return BrickDuel.self
+        case .blocks: return FallingBlocks.self
+        case .space: return SpaceBattle.self
+        case .muncher: return DotMuncher.self
+        case .aquarium: return Aquarium.self
+        case .heart: return HeartMonitor.self
+        case .rocket: return RocketLaunch.self
+        case .campfire: return Campfire.self
+        case .storm: return Thunderstorm.self
+        default: return nil
+        }
+    }
+    var needsMusic: Bool { self != .jump && self != .waves && animation == nil }
+    var usesColor: Bool { ![.blend, .rainbow, .jump, .waves].contains(self) && animation == nil }
 }
 
 final class Renderer {
     private var hue: Float = 0, flash: Float = 0, game = JumpGame(), waves = Waves()
+    private var animation: (effect: Effect, state: any Animation)?
 
     /// fixedHue nil = colors drift with the music. rich = a color per key, for the cable.
     func frame(_ e: Effect, _ l: Levels, dt: Float, fixedHue: Float?, rich: Bool = false) -> Frame {
@@ -16,6 +35,11 @@ final class Renderer {
         if l.beat { hue += e == .beat ? 0.29 : 0.05 }
         hue -= floor(hue)
         let h = fixedHue ?? hue
+        if let kind = e.animation {
+            var a = animation?.effect == e ? animation!.state : kind.init()     // choosing another effect starts it fresh
+            defer { animation = (e, a) }
+            return a.frame(dt: dt, rich: rich)
+        }
         switch e {
         case .pulse:
             return .solid(RGB(h: h, s: 1, v: 0.06 + 0.94 * l.bass))
@@ -53,6 +77,8 @@ final class Renderer {
                 let dx = Float(x) - 8, dy = (Float(y) - 2.5) * 1.6, distance = sqrt(dx * dx + dy * dy)
                 return RGB(h: h + (fixedHue == nil ? distance * 0.035 : 0), s: 1, v: min(max((l.bass * 9 + 1.5 - distance) / 3, 0.03), 1))
             }
+        case .snake, .duel, .blocks, .space, .muncher, .aquarium, .heart, .rocket, .campfire, .storm:
+            return .groups([])      // handled above
         case .bars:     // the bottom row always stays lit, so a frame is never empty
             return .keys(RGB(h: h, s: 1, v: 1), Layout.keys.filter { 5 - Int($1.minY) <= Int((band(l, $1.midX) * 5).rounded()) }.map(\.key).sorted())
         case .burst:

@@ -25,6 +25,10 @@ enum Layout {
         }
         return l
     }()
+    /// The key in a row that covers x; nil in a gap or off the board.
+    static func key(_ row: Int, _ x: CGFloat) -> UInt8? {
+        keys.first { Int($0.value.minY) == row && $0.value.minX <= x && x < $0.value.maxX }?.key
+    }
     static func row(_ y: Int) -> [(led: UInt8, mid: CGFloat)] {
         keys.filter { Int($0.value.minY) == y }.map { ($0.key, $0.value.midX) }.sorted { $0.mid < $1.mid }
     }

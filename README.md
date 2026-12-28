@@ -10,7 +10,7 @@ F75 Sync is a small Mac app with a window and a menu bar icon. It listens to wha
 
 | Keyboard | Bluetooth | USB cable | 2.4 GHz dongle |
 |---|---|---|---|
-| AULA F75 | Yes | Experimental, not yet confirmed on a real keyboard | Not yet |
+| AULA F75 | Yes | Experimental: one keyboard accepts the colors, but how each effect looks still needs checking | Not yet |
 
 If the keyboard answers over the cable, the app uses that. Otherwise it uses Bluetooth.
 
@@ -51,6 +51,21 @@ Update rates were measured over Bluetooth on one keyboard.
 | Center Burst | Bass spreads out from the middle | about 9 |
 | Jump Game | A little runner that jumps pipes and bumps blocks. Needs no music | about 10 |
 | Water Waves | Blue water in the lower half with waves along the surface. Needs no music. Smoothest over the cable | about 8 |
+
+These ten also play by themselves, with no music. Their Bluetooth speed hasn't been measured yet.
+
+| Effect | What it does |
+|---|---|
+| Snake | Finds its own way to red food, grows, then starts again |
+| Brick Duel | Two side paddles hit a ball back and forth through a colored wall |
+| Falling Blocks | Shapes drop and stack, and full rows flash and clear |
+| Space Battle | A ship shoots down rows of aliens |
+| Dot Muncher | Eats a trail of dots with a ghost behind it, then chases the ghost back |
+| Aquarium | Colored fish and rising bubbles |
+| Heart Monitor | A green pulse line sweeps across |
+| Rocket Launch | A countdown on the number keys, then liftoff |
+| Campfire | Flickering flames and sparks over a row of logs |
+| Thunderstorm | Dark clouds, rain and sudden lightning |
 
 Effects that light individual keys need more Bluetooth packets, so they update more slowly. Over the cable, Spectrum Bars and Center Burst use a different color for each key.
 

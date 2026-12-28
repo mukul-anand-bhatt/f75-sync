@@ -32,7 +32,8 @@ func selfTest() -> Bool {
     check("cable color packet", wired.count == 520 && Array(wired[0..<11]) == [6, 8, 0, 0, 1, 0, 0x7A, 1, 1, 2, 3] && Array(wired[275..<278]) == [4, 5, 6] && wired.reduce(0) { $0 + Int($1) } == 6 + 8 + 1 + 0x7A + 1 + 21)
     check("cable model query", Wire.cableModelQuery.count == 520 && Array(Wire.cableModelQuery[0..<8]) == [6, 0x82, 1, 0, 1, 0, 6, 0])
     for e in Effect.allCases {
-        let f = Renderer().frame(e, lo, dt: 0.016, fixedHue: nil, rich: true)
+        let r = Renderer()      // half a second in: Falling Blocks starts with an empty board
+        let f = (0..<30).map { _ in r.frame(e, lo, dt: 0.016, fixedHue: nil, rich: true) }.last!
         check("\(e.rawValue) lights keys over the cable", Wire.cablePacket(f)[8...].contains { $0 > 50 })
     }
     check("every key has a position", Set(Layout.keys.keys).union([84]) == Set(Wire.leds))     // 84 is the volume wheel
@@ -88,6 +89,38 @@ func selfTest() -> Bool {
     }
     check("waves: biggest color step \(jump)/255 on cable; \(changed / steps) of 80 keys change per Bluetooth update, \(packets) packets", jump <= 14 && changed / steps <= 16 && packets <= 6)
     check("waves fill about half the board (\(Int(share * 100))% of keys), F-row stays dark", (0.38...0.58).contains(share) && topDry)
+    for e in Effect.allCases {
+        guard let kind = e.animation else { continue }
+        for rich in [false, true] {
+            var a = kind.init(), valid = true, most = 0, sent = 0, dark = 0, looks = Set<String>()
+            for i in 0..<1800 {
+                let f = a.frame(dt: rich ? 1 / 60 : 0.1, rich: rich)
+                if i % 7 == 0 { looks.insert("\(f)") }
+                guard case .groups(let g) = f else { continue }
+                let ids = g.flatMap(\.ids), n = Wire.packets(f).count
+                if Set(ids).count != ids.count { valid = false }
+                if ids.isEmpty { dark += 1 }
+                most = max(most, n); sent += n
+            }
+            check("\(e.rawValue) keeps moving " + (rich ? "over the cable" : "over Bluetooth: \(sent / 1800) packets on average, \(most) at most"), valid && looks.count > 15 && dark < 150 && sent / 1800 <= 5)
+        }
+    }
+    check("the 14 x 4 grid is 56 real keys", Set(Grid4.leds.flatMap { $0 }).count == 56 && Set(Grid4.leds.flatMap { $0 }).isSubset(of: Set(Layout.keys.keys)))
+    var snake = Snake(), clean = true
+    for _ in 0..<3000 {
+        let old = snake.body; _ = snake.frame(dt: 0.1, rich: false); let new = snake.body
+        if Set(new).count != new.count || new.contains(snake.food) { clean = false }
+        if new != old, new.count > 3, abs(old[0].c - new[0].c) + abs(old[0].r - new[0].r) != 1 { clean = false }
+    }
+    check("snake never hits itself, ate \(snake.eaten)", clean && snake.eaten > 100)
+    var duel = BrickDuel(), rebuilt = false, before = 12
+    for _ in 0..<3000 { _ = duel.frame(dt: 0.1, rich: false); if duel.bricks.count > before { rebuilt = true }; before = duel.bricks.count }
+    check("both paddles keep returning the ball \(duel.hits), the wall comes back", abs(duel.hits.left - duel.hits.right) <= 1 && duel.hits.left > 50 && rebuilt)
+    var blocks = FallingBlocks(), space = SpaceBattle(), storm = Thunderstorm()
+    for _ in 0..<3000 { _ = blocks.frame(dt: 0.1, rich: false); _ = space.frame(dt: 0.1, rich: false); _ = storm.frame(dt: 0.1, rich: false) }
+    check("falling blocks clears rows (\(blocks.cleared))", blocks.cleared > 10 && blocks.stack.keys.allSatisfy { Grid4.led($0) != nil })
+    check("space battle hits aliens (\(space.downed))", space.downed > 60)
+    check("thunderstorm strikes \(storm.strikes) times in 5 minutes", (60...170).contains(storm.strikes))
     check("no items shows nothing", Info().frame(InfoSettings(when: .always, items: [])) == nil)
     return ok
 }
