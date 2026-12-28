@@ -87,7 +87,7 @@ struct MainView: View {
             if model.info.when != .never {
                 HStack {
                     Picker("Style", selection: $model.info.style) { ForEach(InfoStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).fixedSize()
-                    Text(model.info.style == .numberKeys ? "Blue = hour, pink then green = minutes, white = same digit." : "Two big digits at a time.")
+                    Text(model.info.style == .numberKeys ? "Blue = hour, pink then green = minutes, white = same digit." : "Blue F-key = hour. Left and right digits = minutes.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

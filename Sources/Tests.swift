@@ -41,17 +41,17 @@ func selfTest() -> Bool {
         return zip(r, r.dropFirst()).allSatisfy { $0.maxX <= $1.minX + 0.001 } && r.last!.maxX <= Layout.width
     })
     let at = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 22, minute: 48))!
-    let pages: [(String, [Frame])] = [("22:48", KeyText.time(at, h24: true)), ("10:48", KeyText.time(at, h24: false)), ("-5 C", KeyText.temperature(-5, fahrenheit: false)),
-        ("104 F", KeyText.temperature(40, fahrenheit: true)), ("battery 100", KeyText.battery(100)), ("cpu 7", KeyText.cpu(7))]
-    for (name, list) in pages {
-        let sizes = list.map { Wire.packets($0).count }
-        check("\(name) packets per page \(sizes)", list.allSatisfy { if case .keys(_, let ids) = $0 { return !ids.isEmpty }; return false } && sizes.allSatisfy { $0 <= 4 })
+    for onLeft in [true, false] {
+        let digits = (0...9).map { EdgeText.keys(Character("\($0)"), onLeft: onLeft) }
+        check("ten different digits on the \(onLeft ? "left" : "right")", Set(digits.map { $0.sorted() }).count == 10 && digits.allSatisfy { Set($0).count == $0.count && Set($0).isSubset(of: Set(Layout.keys.keys)) })
     }
-    let digits = (0...9).map { KeyText.keys("\($0)", x: 2.25, charWidth: 4.5, gap: 1.5) }
-    check("all ten digits look different", Set(digits).count == 10)
+    check("the two digits never share a key", Set(EdgeText.keys("8", onLeft: true)).isDisjoint(with: EdgeText.keys("8", onLeft: false)))
+    check("labels stay clear of the digits", Set(EdgeText.pair("88")).isDisjoint(with: [KeyLabels.t, KeyLabels.b, KeyLabels.c]))
+    let edge = [EdgeText.time(at), EdgeText.labeled(KeyLabels.t, -5, RGB(0, 0, 255)), EdgeText.labeled(KeyLabels.b, 100, RGB(0, 255, 0)), EdgeText.labeled(KeyLabels.c, 88, RGB(0, 255, 0))]
+    check("big digits packets \(edge.map { Wire.packets($0).count })", edge.allSatisfy { Wire.packets($0).count <= 4 })
     func lit(_ f: Frame) -> [String] { guard case .groups(let g) = f else { return [] }; return g.flatMap(\.ids).map { Layout.labels[$0] ?? "?" } }
     check("number keys 22:48", lit(KeyLabels.time(at)) == ["F10", "4", "8"])
-    check("number keys -5", lit(KeyLabels.labeled(KeyLabels.w, -5)) == ["W", "-", "5"])
+    check("number keys -5", lit(KeyLabels.labeled(KeyLabels.t, -5)) == ["T", "-", "5"])
     check("number keys 100", lit(KeyLabels.labeled(KeyLabels.b, 100)) == ["B", "0", "1"])
     check("number keys 77 and 9", lit(KeyLabels.labeled(KeyLabels.c, 77)) == ["C", "7"] && lit(KeyLabels.labeled(KeyLabels.c, 9)) == ["C", "9"])
     check("no items shows nothing", Info().frame(InfoSettings(when: .always, items: [])) == nil)

@@ -40,39 +40,61 @@ enum KeyText {
         return ids.sorted()
     }
 
-    /// One screenful: two big characters, or three narrower ones. bar (0...1) fills the bottom row.
-    static func page(_ text: String, _ color: RGB, bar: CGFloat? = nil) -> Frame {
-        var ids = text.count <= 2 ? keys(text.count == 1 ? " " + text : text, x: 2.25, charWidth: 4.5, gap: 1.5)
+    /// Up to three characters across the middle of the board.
+    static func page(_ text: String, _ color: RGB) -> Frame {
+        let ids = text.count <= 2 ? keys(text.count == 1 ? " " + text : text, x: 2.25, charWidth: 4.5, gap: 1.5)
                                   : keys(String(text.prefix(3)), x: 1.5, charWidth: 3.5, gap: 0.75)
-        if let bar { ids += Layout.row(5).filter { $0.mid <= max(bar * Layout.width, 1) }.map(\.led) }
         return .keys(color, ids)
     }
-    static func time(_ date: Date, h24: Bool) -> [Frame] {
+}
+
+/// One big digit at each end of the board, where the outer keys form a straight line.
+/// Uses the five rows below the F-keys, so the F-row stays free for the hour.
+enum EdgeText {
+    private struct Side { let left: [[UInt8]], middle: [[UInt8]], right: [[UInt8]], one: [[UInt8]] }
+    private static let leftSide = Side(left: [[1], [2], [3], [4], [5]],                 // ` Tab Caps Shift Ctrl
+                                       middle: [[7, 13], [], [9], [], [11]],
+                                       right: [[19], [14], [15], [16], [17]],           // 3 W S X Alt
+                                       one: [[1], [2], [3], [4], [5]])
+    private static let rightSide = Side(left: [[73], [68], [69], [64], [59]],           // = [ ' / Ctrl
+                                        middle: [[79], [], [81], [], [77, 83]],
+                                        right: [[85], [86], [87], [88], [89]],          // Del PgUp PgDn End arrow
+                                        one: [[85], [86], [87], [88], [89]])
+
+    static func keys(_ ch: Character, onLeft: Bool) -> [UInt8] {
+        guard let glyph = KeyText.font[ch] else { return [] }
+        let s = onLeft ? leftSide : rightSide
+        return glyph.enumerated().flatMap { y, line -> [UInt8] in
+            let d = Array(line)
+            if d.count == 1 { return d[0] == "#" ? s.one[y] : [] }
+            return (d[0] == "#" ? s.left[y] : []) + (d[1] == "#" ? s.middle[y] : []) + (d[2] == "#" ? s.right[y] : [])
+        }
+    }
+    static func pair(_ text: String) -> [UInt8] {
+        let c = Array(text.count < 2 ? " " + text : text)
+        return keys(c[0], onLeft: true) + keys(c[1], onLeft: false)
+    }
+    /// Hour on the F-key, minutes as the two big digits: the whole time at once.
+    static func time(_ date: Date) -> Frame {
         let c = Calendar.current.dateComponents([.hour, .minute], from: date)
-        let h = h24 ? c.hour! : (c.hour! + 11) % 12 + 1
-        return [page(h24 ? String(format: "%02d", h) : "\(h)", RGB(0, 200, 255)), page(String(format: "%02d", c.minute!), RGB(255, 0, 160))]
+        return .groups([KeyGroup(color: KeyLabels.hour, ids: [KeyLabels.fKey((c.hour! + 11) % 12 + 1)]),
+                        KeyGroup(color: KeyLabels.first, ids: pair(String(format: "%02d", c.minute!)))])
     }
-    static func temperature(_ celsius: Double, fahrenheit: Bool) -> [Frame] {
-        let n = Int((fahrenheit ? celsius * 9 / 5 + 32 : celsius).rounded())
-        let color = RGB(h: 0.6 * (1 - Float(min(max(celsius / 35, 0), 1))), s: 1, v: 1)     // blue when cold, red when hot
-        return [page("\(n)", color), page(fahrenheit ? "F" : "C", color)]
-    }
-    static func battery(_ n: Int) -> [Frame] {
-        [page("\(n)", RGB(h: 0.33 * Float(n) / 100, s: 1, v: 1), bar: CGFloat(n) / 100)]
-    }
-    static func cpu(_ n: Int) -> [Frame] {
-        let color = RGB(h: 0.33 * (1 - Float(n) / 100), s: 1, v: 1)
-        return [page("CP", color), page("\(n)", color)]
+    /// A letter key in the middle says what the number is. Three characters don't fit the edges, so they go across.
+    static func labeled(_ key: UInt8, _ n: Int, _ color: RGB) -> Frame {
+        let text = "\(n)"
+        if text.count > 2 { return KeyText.page(text, color) }
+        return .groups([KeyGroup(color: KeyLabels.name, ids: [key]), KeyGroup(color: color, ids: pair(text))])
     }
 }
 
 /// Lights the keys that are printed with the answer. Works well with solid keycaps, where
 /// light only shows around each key. First digit pink, second digit green, both the same = white.
 enum KeyLabels {
-    static let hour = RGB(0, 120, 255), first = RGB(255, 0, 120), second = RGB(0, 255, 60), both = RGB(255, 255, 255), name = RGB(255, 140, 0)
+    static let hour = RGB(0, 120, 255), first = RGB(255, 0, 120), second = RGB(0, 255, 60), both = RGB(255, 255, 255), name = RGB(255, 255, 255)
     static func digit(_ n: Int) -> UInt8 { UInt8(n == 0 ? 61 : 1 + n * 6) }     // 1...9, then 0
     static func fKey(_ n: Int) -> UInt8 { UInt8(6 + n * 6) }                    // F1...F12
-    static let w: UInt8 = 14, b: UInt8 = 34, c: UInt8 = 22, minus: UInt8 = 67
+    static let t: UInt8 = 32, b: UInt8 = 34, c: UInt8 = 22, minus: UInt8 = 67     // T, B, C keys
 
     static func number(_ n: Int, padded: Bool = false) -> [KeyGroup] {
         let n = min(abs(n), 199)
@@ -97,7 +119,7 @@ final class Info {
     private var weather: (city: String, celsius: Double, at: Date)?, nextFetch = Date.distantPast, askedCity = ""
     private var cpuTicks: (busy: UInt64, total: UInt64) = (0, 0), cpu = 0, nextCPU = Date.distantPast
 
-    static func pageSeconds(_ s: InfoStyle) -> Double { s == .numberKeys ? 4 : 1.8 }
+    static let pageSeconds = 4.0
     /// Steps through the pages of each chosen item. nil when there is nothing to show.
     func frame(_ s: InfoSettings, now: Date = Date()) -> Frame? {
         sampleCPU(now)
@@ -108,19 +130,19 @@ final class Info {
         for item in InfoItem.allCases where s.items.contains(item) {
             switch item {
             case .time:
-                let h24 = !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
-                frames += labels ? [KeyLabels.time(now)] : KeyText.time(now, h24: h24)
+                frames.append(labels ? KeyLabels.time(now) : EdgeText.time(now))
             case .weather:
                 // Readings older than 2 hours are hidden instead of shown as current.
                 if let w = lock.withLock({ weather }), w.city == city, now.timeIntervalSince(w.at) < 7200 {
-                    frames += labels ? [KeyLabels.labeled(KeyLabels.w, Int((s.fahrenheit ? w.celsius * 9 / 5 + 32 : w.celsius).rounded()))]
-                                     : KeyText.temperature(w.celsius, fahrenheit: s.fahrenheit)
+                    let n = Int((s.fahrenheit ? w.celsius * 9 / 5 + 32 : w.celsius).rounded())
+                    let warmth = Float(min(max(w.celsius / 35, 0), 1))      // blue when cold, red when hot
+                    frames.append(labels ? KeyLabels.labeled(KeyLabels.t, n) : EdgeText.labeled(KeyLabels.t, n, RGB(h: 0.6 * (1 - warmth), s: 1, v: 1)))
                 }
-            case .battery: if let b = Self.battery() { frames += labels ? [KeyLabels.labeled(KeyLabels.b, b)] : KeyText.battery(b) }
-            case .cpu: frames += labels ? [KeyLabels.labeled(KeyLabels.c, cpu)] : KeyText.cpu(cpu)
+            case .battery: if let b = Self.battery() { frames.append(labels ? KeyLabels.labeled(KeyLabels.b, b) : EdgeText.labeled(KeyLabels.b, b, RGB(h: 0.33 * Float(b) / 100, s: 1, v: 1))) }
+            case .cpu: frames.append(labels ? KeyLabels.labeled(KeyLabels.c, cpu) : EdgeText.labeled(KeyLabels.c, cpu, RGB(h: 0.33 * (1 - Float(cpu) / 100), s: 1, v: 1)))
             }
         }
-        return frames.isEmpty ? nil : frames[Int(now.timeIntervalSince1970 / Self.pageSeconds(s.style)) % frames.count]
+        return frames.isEmpty ? nil : frames[Int(now.timeIntervalSince1970 / Self.pageSeconds) % frames.count]
     }
 
     static func battery() -> Int? {
