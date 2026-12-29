@@ -1,6 +1,12 @@
 # F75 Sync
 
-Music sync for the AULA F75 keyboard on a Mac, over Bluetooth or the cable.
+Music sync and animations for the AULA F75 keyboard on a Mac, over Bluetooth or the cable.
+
+## [⬇ Download for Mac](https://github.com/mukul-anand-bhatt/f75-sync/releases/download/v1.0-beta/F75-Sync.zip)
+
+Free beta for Apple Silicon Macs with macOS 14.4 or later. macOS blocks it the first time you open it: see [how to install](#install).
+
+<img src="docs/screenshot.png" width="500" alt="The F75 Sync window: a live view of the keyboard, 18 effects, and brightness and speed sliders">
 
 F75 Sync is a small Mac app with a window and a menu bar icon. It listens to whatever your Mac is playing and lights up the keyboard in time with it.
 
